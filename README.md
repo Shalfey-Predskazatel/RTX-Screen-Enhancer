@@ -1,0 +1,34 @@
+<img src="assets/icon.png" width="76" alt="RTX Screen Enhancer">
+
+# RTX Screen Enhancer
+
+**English** · [Русский](README.ru.md) · [0.10.0](CHANGELOG.md) · [Boosty](https://boosty.to/shalfey_predskazatel)
+
+Enhance a display or application window in real time and export processed photos and videos.
+
+**Windows 10 / 11 x64** &nbsp; [Setup EXE](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.10.0/RTX-Screen-Enhancer-0.10.0-Setup-win-x64.exe) · [Portable ZIP](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.10.0/RTX-Screen-Enhancer-0.10.0-Portable-win-x64.zip) · [SHA-256](SHA256SUMS.txt)
+
+![RTX Screen Enhancer](assets/screen.webp)
+
+Select a window or monitor and press **Shift + Alt + S** to start or stop. Use the compact panel and tray controls for quick adjustments. Streamer mode provides a separate output for OBS. Export photos or videos individually or in a queue with shared presets or per-file settings. Pause video exports and resume later.
+
+## Installation
+
+Run Setup or extract the entire ZIP to a writable folder and open **RTX Screen Enhancer.exe**. Application runtimes are included. RTX effects require a compatible NVIDIA GPU and driver. For HDR display output, enable HDR in Windows on a compatible display.
+
+| Light theme | Setup |
+|---|---|
+| ![Light](assets/screen-light.webp) | ![Setup](assets/setup-screen.webp) |
+
+## Build from source
+
+Use PowerShell 7 in a Visual Studio C++ x64 developer environment with Rust MSVC and Node.js 24. To package the app, add `-RuntimeRoot` pointing to an extracted portable copy of this application.
+
+```powershell
+Set-Location Source/Rust
+./Build-Release.ps1
+```
+
+The [native bridges](Source/Native/) require the corresponding NVIDIA SDKs. See [third-party notices](THIRD-PARTY.md). · [MIT](LICENSE)
+
+[Shalfey-Predskazatel](https://boosty.to/shalfey_predskazatel)

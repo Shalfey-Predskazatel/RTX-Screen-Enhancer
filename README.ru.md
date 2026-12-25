@@ -1,0 +1,34 @@
+<img src="assets/icon.png" width="76" alt="RTX Screen Enhancer">
+
+# RTX Screen Enhancer
+
+[English](README.md) · **Русский** · [0.10.0](CHANGELOG.md) · [Boosty](https://boosty.to/shalfey_predskazatel)
+
+Улучшайте изображение на экране в реальном времени и сохраняйте обработанные фото и видео.
+
+**Windows 10 / 11 x64** &nbsp; [Установщик EXE](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.10.0/RTX-Screen-Enhancer-0.10.0-Setup-win-x64.exe) · [Portable ZIP](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.10.0/RTX-Screen-Enhancer-0.10.0-Portable-win-x64.zip) · [SHA-256](SHA256SUMS.txt)
+
+![RTX Screen Enhancer](assets/screen.webp)
+
+Выберите окно или монитор и нажмите **Shift + Alt + S** для запуска и остановки. Компактная панель и меню в трее дают быстрый доступ к эффектам. Для OBS есть режим стримера. В экспорте выберите файлы, задайте отдельные параметры или примените общий шаблон. Экспорт видео можно приостановить и продолжить позже.
+
+## Установка
+
+Запустите установщик или распакуйте весь ZIP в папку с правом записи и откройте **RTX Screen Enhancer.exe**. Библиотеки приложения включены. Для эффектов RTX нужен совместимый графический процессор NVIDIA и драйвер. Для вывода HDR включите HDR в Windows на совместимом экране.
+
+| Светлая тема | Установщик |
+|---|---|
+| ![Light](assets/screen-light.webp) | ![Setup](assets/setup-screen.webp) |
+
+## Сборка из исходного кода
+
+Откройте PowerShell 7 в окружении Visual Studio C++ x64 с Rust MSVC и Node.js 24. Для создания дистрибутива передайте в параметре `-RuntimeRoot` путь к распакованной портативной версии этого приложения.
+
+```powershell
+Set-Location Source/Rust
+./Build-Release.ps1
+```
+
+Нативные модули из [Source/Native](Source/Native/) требуют соответствующих SDK NVIDIA. Подробности в [описании сторонних компонентов](THIRD-PARTY.md). · [MIT](LICENSE)
+
+[Shalfey-Predskazatel](https://boosty.to/shalfey_predskazatel)
