@@ -23,6 +23,8 @@ import "@fontsource-variable/ibm-plex-sans/wght.css";
 import "./styles.css";
 import "./mono.css";
 import "./liquid.css";
+import { useReleases, UpdateIcon, ReleasePanel } from "./lib/releases.jsx";
+import "./releases.css";
 
 const defaults = {
   settings: { input: 0, multiplier: 4, height: 1080, quality: 1, sr: true, scale: 1.5, hdr: true, peak: 0, nr: true, nrDetail: true, nrResolution: 480, nrStyle: 0, nrPasses: 1, nrTone: 100, nrStructure: 100, nrSkin: 100, nrAutoMask: true, nrUiCorrection: true, streamer: false },
@@ -1028,6 +1030,9 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
   const effects = prefs.motion && !reduced;
   const active = status.phase === "starting" || status.phase === "running";
   const busy = status.phase === "stopping" || pending;
+  const [updatesOpen,setUpdatesOpen] = useState(false);
+  const releases = useReleases({invoke,listen,enabled:desktop&&!embedded,visible:updatesOpen,product:"screen",
+    canRestart:!active&&!busy,onError:report});
   const dragRegion = active || busy ? undefined : "";
   const { settings } = prefs;
   const nrDisabled = !ready || !nrAvailable || !settings.nr;
@@ -1283,6 +1288,24 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
               src={(prefs.classicPalette ?? defaults.classicPalette) ? "./boosty.svg" : dark ? "./boosty-white.svg" : "./boosty-dark.svg"} />
             <span>Boosty</span>
           </Button>}
+          {!embedded && <>
+            <Button type="button" size="icon" className="ru-profile" data-action-motion="github" aria-label={releases.git} data-tooltip={releases.git} onClick={()=>releases.visit("github_projects")}>
+              <img src="./github.svg" alt="" draggable={false}/>
+            </Button>
+            <Button type="button" size="icon" className="ru-profile" data-action-motion="threads" aria-label={releases.threads} data-tooltip={releases.threads} onClick={()=>releases.visit("threads_profile")}>
+              <img src="./threads.svg" alt="" draggable={false}/>
+            </Button>
+            <Dialog open={updatesOpen} onOpenChange={show=>{setUpdatesOpen(show);play(show?"settings":"settingsClose")}}>
+              <DialogTrigger asChild>
+                <Button type="button" size="icon" className="ru-updates" data-action-motion="updates" data-tooltip={releases.label} aria-label={releases.label}>
+                  <UpdateIcon state={releases}/>
+                </Button>
+              </DialogTrigger>
+              <DialogContent mode="updates" title={releases.title} description="RTX Screen Enhancer">
+                <ReleasePanel state={releases}/>
+              </DialogContent>
+            </Dialog>
+          </>}
           <IconButton data-action-motion="sound" icon={prefs.sound ? Volume2 : VolumeX} label={prefs.sound ? tr("Выключить звуки") : tr("Включить звуки")} aria-pressed={prefs.sound} onClick={() => changePrefs({ sound: !prefs.sound })} disabled={!ready} />
           <IconButton data-action-motion="motion" icon={Sparkles} label={prefs.motion ? tr("Выключить визуальные эффекты") : tr("Включить визуальные эффекты")} aria-pressed={prefs.motion} onClick={() => changePrefs({ motion: !prefs.motion }, settingSound("motion", !prefs.motion))} disabled={!ready} />
           <Button type="button" size="icon" className="pv-language" data-action-motion="language-cycle"

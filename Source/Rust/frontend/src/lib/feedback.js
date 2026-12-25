@@ -21,6 +21,7 @@ export const controlNames = [
   "export-fx-quality","export-fx-peak","export-fx-nrStyle","export-fx-nrResolution","export-fx-nrPasses",
   "export-sr","export-hdr","export-nr","export-nrDetail","export-nrAutoMask","export-nrUiCorrection",
   "file-nrTone","file-nrStructure","file-nrSkin","palette","boosty","language-cycle",
+  "github","threads","updates","close-updates","update-install","update-cancel","update-check","update-notes",
 ];
 const slots = new Map(controlNames.map((key, i) => [key, i + 1]));
 export function slot(name) { return slots.get(name) || 0; }
@@ -67,7 +68,11 @@ export function controlSlot(control) {
 export function hoverMotion(id) {
   const name = controlNames[id - 1];
   let move;
-  if (name==="palette") {
+  if (name==="github" || name==="threads") {
+    move={scale:"1.08",translate:name==="github"?"0 -1px":"0 -.75px"};
+  } else if (name==="updates" || name==="close-updates" || name?.startsWith("update-")) {
+    move=name==="update-check"?{rotate:"30deg",scale:"1.04"}:{translate:"0 -1.5px",scale:"1.07"};
+  } else if (name==="palette") {
     move={rotate:"-14deg",scale:"1.11"};
   } else if (name?.startsWith("export") || name?.startsWith("file-") || name==="close-export") {
     move={scale:"1.09",translate:"0 -1px"};
@@ -97,7 +102,7 @@ export function hoverMotion(id) {
 const pulses = new WeakMap();
 function respond(control, id) {
   if (document.documentElement.dataset.effects !== "on" || !id || id >= 128) return;
-  const target = control.querySelector("svg, .pv-switch-thumb, kbd") ||
+  const target = control.querySelector("svg, .pv-switch-thumb, kbd, .ru-profile img") ||
     (control.type === "radio" && control.nextElementSibling?.firstElementChild);
   if (!target?.animate) return;
   const { move, duration } = hoverMotion(id);

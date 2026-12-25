@@ -124,6 +124,72 @@ function verifyControls() {
   }
 }
 
+test("GitHub and Threads use separate, fixed native destinations", async t=>{
+  const ui=await mount(t,"main",{github_projects:()=>{},threads_profile:()=>{}});
+  for(const [name,command] of [["github","github_projects"],["threads","threads_profile"]]){
+    const b=ui.byName(name);
+    assert.ok(controlSlot(b));
+    assert.equal(b.querySelector("img").getAttribute("src"),"./"+name+".svg");
+    await ui.run(()=>b.click());
+    assert.deepEqual(ui.commands(command),[undefined]);
+  }
+  assert.equal(ui.commands("toggle").length,0);
+});
+
+const nextRelease={current:"0.10.0",latest:"0.10.1",bytes:1000,supported:true,portable:true};
+test("manual update checks do not download on open and keep installation behind an explicit click",async t=>{
+  const ui=await mount(t,"main",{prefs:{language:"en"},release_check:()=>nextRelease,release_download:()=>{},release_apply:()=>{}});
+  await ui.run(()=>ui.byName("updates").click());
+  const dialog=ui.one('[role=dialog]');
+  assert.match(dialog.textContent,/Update available/);
+  assert.match(dialog.textContent,/Portable/);
+  verifyControls();
+  assert.equal(ui.commands("release_download").length,0);
+  assert.equal(ui.commands("release_apply").length,0);
+  await ui.run(()=>ui.byName("update-install").click());
+  assert.equal(ui.commands("release_download").length,1);
+  assert.deepEqual(ui.commands("release_apply"),[{english:true}]);
+  assert.equal(ui.commands("toggle").length,0);
+});
+test("the updater never restarts in the background after closing its dialog",async t=>{
+  let resolve;
+  const ui=await mount(t,"main",{release_check:()=>nextRelease,release_download:()=>new Promise(r=>resolve=r)});
+  await ui.run(()=>ui.byName("updates").click());
+  await ui.run(()=>ui.byName("update-install").click());
+  await ui.run(()=>ui.emit("release-progress",550));
+  assert.equal(ui.one("[role=progressbar]").getAttribute("aria-valuenow"),"55");
+  await ui.run(()=>ui.byName("close-updates").click());
+  await ui.run(()=>resolve());
+  assert.equal(ui.commands("release_apply").length,0);
+  await ui.run(()=>ui.byName("updates").click());
+  assert.match(ui.one("[role=dialog]").textContent,/Установить и перезапустить/);
+  assert.equal(ui.commands("release_check").length,1);
+});
+test("a transfer can be cancelled and a bad checksum cannot be installed",async t=>{
+  let reject,attempt=0;
+  const ui=await mount(t,"main",{release_check:()=>nextRelease,release_download:()=>{
+    if(attempt++) throw "checksum";
+    return new Promise((_,no)=>reject=no);
+  },release_cancel:()=>reject("cancelled")});
+  await ui.run(()=>ui.byName("updates").click());
+  await ui.run(()=>ui.byName("update-install").click());
+  await ui.run(()=>ui.byName("update-cancel").click());
+  assert.equal(ui.commands("release_apply").length,0);
+  await ui.run(()=>ui.byName("update-install").click());
+  assert.match(ui.one("[role=dialog]").textContent,/Контрольная сумма/);
+  assert.equal(ui.commands("release_apply").length,0);
+});
+test("current or unsupported installs offer no automatic executable",async t=>{
+  let count=0;
+  const ui=await mount(t,"main",{release_check:()=>count++ ? {...nextRelease,supported:false} : {...nextRelease,latest:nextRelease.current,bytes:0}});
+  await ui.run(()=>ui.byName("updates").click());
+  assert.match(ui.one("[role=dialog]").textContent,/последняя версия/);
+  assert.equal(document.querySelector('[data-action-motion="update-install"]'),null);
+  await ui.run(()=>ui.byName("update-check").click());
+  assert.match(ui.one("[role=dialog]").textContent,/полную сборку/);
+  assert.equal(document.querySelector('[data-action-motion="update-install"]'),null);
+});
+
 test("Boosty opens the creator page through the dedicated native command", async (t) => {
   const ui = await mount(t, "main");
   const support = ui.byName("boosty");

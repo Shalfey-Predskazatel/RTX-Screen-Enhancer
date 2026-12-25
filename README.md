@@ -2,7 +2,7 @@
 
 # RTX Screen Enhancer
 
-**English** · [Русский](README.ru.md) · [0.10.0](CHANGELOG.md) · [Boosty](https://boosty.to/shalfey_predskazatel)
+**English** · [Русский](README.ru.md) · [0.10.0](CHANGELOG.md) · [Boosty](https://boosty.to/shalfey_predskazatel) · [More projects](https://github.com/Shalfey-Predskazatel?tab=repositories) · [Threads](https://www.threads.com/@shalfey_predskazatel)
 
 Enhance a display or application window in real time and export processed photos and videos.
 
@@ -13,6 +13,10 @@ Enhance a display or application window in real time and export processed photos
 Select a window or monitor and press **Shift + Alt + S** to start or stop. Use the compact panel and tray controls for quick adjustments. Streamer mode provides a separate output for OBS. Export photos or videos individually or in a queue with shared presets or per-file settings. Pause video exports and resume later.
 
 Click **EN** in the top bar to switch to English. Click **RU** to return to Russian. Your choice applies to the main window, compact panel and tray menu.
+
+## Updates
+
+Use the up arrow in the top bar to check for updates. The app also checks GitHub at startup and marks new stable releases with a dot. Choose Update to download and verify the installer. Keep the update panel open for an automatic restart, or close it to install later. Stop live processing and finish or pause your export before restarting. Your preferences stay in place. If you use the portable ZIP, keep RTX-Portable.json in the app folder.
 
 ## Installation
 

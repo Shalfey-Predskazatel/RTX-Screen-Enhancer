@@ -1,5 +1,6 @@
 // English UI strings keyed by the Russian source text. Numbered parameters carry runtime values.
 export const english = {
+  "Закрыть обновления": "Close updates",
   "Ожидание": "Idle",
   "Подготовка": "Starting",
   "Остановка": "Stopping",

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod desktop;
+mod updates;
 mod cadence;
 mod capture;
 mod engine;
@@ -1436,6 +1437,17 @@ fn show_reopened(app: &AppHandle) {
     }
 }
 
+fn update_guard(app:&AppHandle)->Result<(), &'static str> {
+    let state=app.state::<Application>();
+    if export::busy() { return Err("export"); }
+    if capture_in_progress(state.capture.phase()) || state.tuning.lock().map_err(|_|"busy")?.is_some() {
+        return Err("capture");
+    }
+    Ok(())
+}
+
+fn exit_for_update(app:AppHandle) { app.exit(0) }
+
 fn main() {
     if std::env::args_os().nth(1).is_some_and(|a|a=="--export-worker"){return export::worker();}
     let reopen = unsafe { CreateEventW(None, false, false, w!("Local\\Panevanta.Reopen")) }
@@ -1498,6 +1510,7 @@ fn main() {
                 .build(),
         )
         .setup(move |app| {
+            updates::cleanup_on_launch();
             win::remember_foreground();
             let window_config = &app.config().app.windows[0];
             // Settings travel with the application. Chromium profiles stay in local app data.
@@ -1611,6 +1624,8 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            updates::github_projects, updates::threads_profile, updates::release_notes,
+            updates::release_check, updates::release_download, updates::release_cancel, updates::release_apply,
             desktop::open_boosty,palette_icon,export::export_adapter,export::export_measure, export::export_status,export::export_pick,export::export_start,export::export_cancel,export::export_resume,export::export_pause,export::export_exit,export::export_discard,export::export_cleanup,export::export_reveal,
             sources,
             select_source,
@@ -1674,6 +1689,7 @@ fn main() {
     }
     app.run(|app, event| {
         if matches!(event, RunEvent::Exit) {
+            updates::on_exit();
             let state = app.state::<Application>();
             state.capture.shutdown();
         }
