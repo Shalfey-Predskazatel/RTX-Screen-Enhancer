@@ -81,7 +81,7 @@
       border-color:rgb(var(--glass-ink) / .23);
       backdrop-filter:url("#pv-key-lens");
     }
-    & :is(.pv-icon-frame,.pv-title-actions .pv-button,.pv-window-controls button,.pv-target-ring,.pv-glass-tiles i) {
+    & :is(.pv-icon-frame,.pv-title-actions .pv-button:not(.pv-boosty),.pv-window-controls button,.pv-target-ring,.pv-glass-tiles i) {
       backdrop-filter:url("#pv-round-lens");
     }
     & :is(.pv-glass,.pv-select,.pv-tray-actions button:not(.pv-tray-primary)):is(:hover,[data-state="open"],[aria-pressed="true"]):not(:disabled) {

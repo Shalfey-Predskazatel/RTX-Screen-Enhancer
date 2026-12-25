@@ -21,6 +21,11 @@ const ASPECT: u32 = WM_APP + 2;
 const DESTROY: u32 = WM_APP + 3;
 const STYLE: WINDOW_STYLE = WS_OVERLAPPEDWINDOW;
 pub const TITLE: &str = "RTX Screen Enhancer — Вывод для стрима";
+static ENGLISH: AtomicBool = AtomicBool::new(false);
+
+pub fn set_english(value: bool) {
+    ENGLISH.store(value, Ordering::Relaxed);
+}
 
 pub struct Preview {
     parent: usize,
@@ -192,7 +197,11 @@ fn create_window(state: &mut WindowState, area: RECT) -> Result<HWND> {
         let _ = AdjustWindowRectEx(&mut client, STYLE, false, style_ex);
         let outer_w = client.right - client.left;
         let outer_h = client.bottom - client.top;
-        let title = HSTRING::from(TITLE);
+        let title = HSTRING::from(if ENGLISH.load(Ordering::Relaxed) {
+            "RTX Screen Enhancer — Stream output"
+        } else {
+            TITLE
+        });
         let parent = CreateWindowExW(
             style_ex,
             MAIN,

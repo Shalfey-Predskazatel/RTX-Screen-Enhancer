@@ -8,9 +8,11 @@ Enhance a display or application window in real time and export processed photos
 
 **Windows 10 / 11 x64** &nbsp; [Setup EXE](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.10.0/RTX-Screen-Enhancer-0.10.0-Setup-win-x64.exe) · [Portable ZIP](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.10.0/RTX-Screen-Enhancer-0.10.0-Portable-win-x64.zip) · [SHA-256](SHA256SUMS.txt)
 
-![RTX Screen Enhancer](assets/screen.webp)
+![RTX Screen Enhancer](assets/screen-en.webp)
 
 Select a window or monitor and press **Shift + Alt + S** to start or stop. Use the compact panel and tray controls for quick adjustments. Streamer mode provides a separate output for OBS. Export photos or videos individually or in a queue with shared presets or per-file settings. Pause video exports and resume later.
+
+Click **EN** in the top bar to switch to English. Click **RU** to return to Russian. Your choice applies to the main window, compact panel and tray menu.
 
 ## Installation
 
@@ -18,7 +20,7 @@ Run Setup or extract the entire ZIP to a writable folder and open **RTX Screen E
 
 | Light theme | Setup |
 |---|---|
-| ![Light](assets/screen-light.webp) | ![Setup](assets/setup-screen.webp) |
+| ![Light theme](assets/screen-light-en.webp) | ![Setup](assets/setup-screen-en.webp) |
 
 ## Build from source
 

@@ -1,3 +1,4 @@
+import { tr, localize, isEnglish, useUiLanguage } from "./lib/i18n.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -5,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen as listenEvent } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  Heart, Trash2, Activity, ArrowRight, ChartNoAxesCombined, Clock3, Expand, FileText, Film, Keyboard,
+  Trash2, Activity, ArrowRight, ChartNoAxesCombined, Clock3, Expand, FileText, Film, Keyboard,
   GripHorizontal, Image as Picture, Layers3, Maximize, Minus, Monitor, Moon, Play, Radio, RefreshCw, ScanLine, Settings2, Sparkles,
   PanelTop, PictureInPicture2, Scan, Square, Sun, Volume2, VolumeX, X,
 } from "lucide-react";
@@ -28,6 +29,7 @@ const defaults = {
   sourceModeScreen: true,
   hotkey: "Shift+Alt+S",
   theme: "system",
+  language: "ru",
   classicPalette: true,
   mainOnTop: true,
   metrics: true,
@@ -74,11 +76,13 @@ function listen(name, handler) {
   return listenEvent(name, handler, { target: appWindow.label });
 }
 const windowsTheme = window.matchMedia("(prefers-color-scheme: dark)");
-const decimal = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
+const decimals = ["ru-RU", "en-US"].map(locale => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }));
+function percentText(value) { return isEnglish() ? String(value) : String(value).replace(".", ","); }
+function sourceLabel(item) { return item?.id?.screen ? localize(item.label) : item?.label; }
 const version = __PANE_VERSION__;
 const initialStatus = { phase: "idle", message: "Выберите источник." };
 
-function displayNumber(value) { return Number.isFinite(value) ? decimal.format(value) : "—"; }
+function displayNumber(value) { return Number.isFinite(value) ? decimals[Number(isEnglish())].format(value) : "—"; }
 function sourceKey(source) { return `${source.id.screen ? "screen" : "window"}:${source.id.handle}`; }
 function formatHotkey(hotkey) { return hotkey.replace(/Key(?=[A-Z])/g, "").replace(/Digit(?=\d)/g, "").split("+"); }
 
@@ -257,11 +261,11 @@ function HdrPeakField({ value, onChange, disabled, active, automaticPeak, report
   }
 
   return <>
-    <Field id="peak-mode" label="Пиковая яркость" options={peakModes}
+    <Field id="peak-mode" label={tr("Пиковая яркость")} options={peakModes}
       value={value === 0 ? "auto" : "manual"} disabled={disabled}
       onChange={(mode) => onChange(mode === "auto" ? 0 : (lastManual.current || automaticPeak || 500), mode === "auto" ? "hdrAuto" : "hdrManual")} />
     {value > 0 && <label className="pv-field">
-      <span>Пиковая яркость, нит</span>
+      <span>{tr("Пиковая яркость, нит")}</span>
       <input className="pv-select" type="number" id="peak-nits" min="120" max="10000" step="1" required
         inputMode="numeric" value={draft} disabled={disabled} onChange={(event) => { setInvalid(false); setDraft(event.target.value); }}
         onPointerDown={focusInput} onClick={focusInput}
@@ -272,7 +276,7 @@ function HdrPeakField({ value, onChange, disabled, active, automaticPeak, report
             event.currentTarget.blur();
           } else if (event.key === "Enter") event.currentTarget.blur();
         }} />
-      {invalid && <small role="alert">Введите целое число от 120 до 10 000 нит.</small>}
+      {invalid && <small role="alert">{tr("Введите целое число от 120 до 10 000 нит.")}</small>}
     </label>}
   </>;
 }
@@ -286,7 +290,7 @@ function Field({ id, label, value, onChange, options, disabled = false }) {
     <div className="pv-field">
       <label htmlFor={id}>{label}</label>
       <Select id={id} value={value} onValueChange={onChange} disabled={disabled}>
-        {options.map(([key, caption]) => <SelectItem key={key} value={key}>{caption}</SelectItem>)}
+        {options.map(([key, caption]) => <SelectItem key={key} value={key}>{id === "export-preset" || id === "export-queue" ? caption : tr(caption)}</SelectItem>)}
       </Select>
     </div>
   );
@@ -306,7 +310,7 @@ const nrLevelMotion = {
 function NrStyle({ value, onChange, disabled }) {
   return (
     <fieldset className="pv-nr-style" disabled={disabled}>
-      <legend>Стиль NR</legend>
+      <legend>{tr("Стиль NR")}</legend>
       <div>{nrStyles.map(([key, label]) => (
         <label key={key}>
           <input data-action-motion={["style-a", "style-b", "style-c"][key]} type="radio" name="nr-style" value={key} checked={value === key} onChange={(event) => {
@@ -372,10 +376,10 @@ function waitingForSource(status) {
 }
 
 function statusLabel(status) {
-  if (status.waitingForHdr) return "Ожидание HDR";
-  if (waitingForSource(status)) return "Ожидание окна";
-  if (status.bypassed) return "Без эффектов";
-  return stateLabels[status.phase] || stateLabels.idle;
+  if (status.waitingForHdr) return tr("Ожидание HDR");
+  if (waitingForSource(status)) return tr("Ожидание окна");
+  if (status.bypassed) return tr("Без эффектов");
+  return tr(stateLabels[status.phase] || stateLabels.idle);
 }
 
 function StatusChip({ status }) {
@@ -383,6 +387,7 @@ function StatusChip({ status }) {
 }
 
 function usePalette(prefs, dark, embedded=false) {
+  useUiLanguage(embedded ? undefined : prefs.language || "ru");
   React.useLayoutEffect(() => {
     if (embedded) return;
     const root = document.documentElement;
@@ -395,25 +400,25 @@ function usePalette(prefs, dark, embedded=false) {
 function InterfaceSettings({ prefs, ready, onPalette, onTheme, onMotion, onSound, onTop, onOpenChange }) {
   return (
     <Dialog onOpenChange={onOpenChange}>
-      <DialogTrigger asChild><IconButton icon={Settings2} label="Настройки интерфейса" data-action-motion="settings" disabled={!ready} /></DialogTrigger>
-      <DialogContent title="Настройки интерфейса" description="Оформление и отклик элементов RTX Screen Enhancer.">
-        <Field id="theme" label="Цветовая тема" options={themes} value={prefs.theme} onChange={onTheme} />
+      <DialogTrigger asChild><IconButton icon={Settings2} label={tr("Настройки интерфейса")} data-action-motion="settings" disabled={!ready} /></DialogTrigger>
+      <DialogContent title={tr("Настройки интерфейса")} description={tr("Оформление и отклик элементов RTX Screen Enhancer.")}>
+        <Field id="theme" label={tr("Цветовая тема")} options={themes} value={prefs.theme} onChange={onTheme} />
         <div className="pv-pref-row pv-palette-row">
           <span className="pv-palette-sample" aria-hidden="true"><Layers3 size={19}/></span>
-          <div><b>Классическая палитра</b><small>{(prefs.classicPalette ?? defaults.classicPalette)?"Фиолетовые оттенки":"Монохромное стекло"}</small></div>
-          <Switch data-action-motion="palette" aria-label="Классическая палитра" checked={(prefs.classicPalette ?? defaults.classicPalette)} onCheckedChange={onPalette} disabled={!ready}/>
+          <div><b>{tr("Классическая палитра")}</b><small>{(prefs.classicPalette ?? defaults.classicPalette)?tr("Фиолетовые оттенки"):tr("Монохромное стекло")}</small></div>
+          <Switch data-action-motion="palette" aria-label={tr("Классическая палитра")} checked={(prefs.classicPalette ?? defaults.classicPalette)} onCheckedChange={onPalette} disabled={!ready}/>
         </div>
         <div className="pv-pref-row">
-          <div><b>Звуки действий</b><small>Выбор, старт, остановка и ошибки.</small></div>
-          <Switch data-action-motion="pref-sound" aria-label="Звуки действий" checked={prefs.sound} onCheckedChange={onSound} />
+          <div><b>{tr("Звуки действий")}</b><small>{tr("Выбор, старт, остановка и ошибки.")}</small></div>
+          <Switch data-action-motion="pref-sound" aria-label={tr("Звуки действий")} checked={prefs.sound} onCheckedChange={onSound} />
         </div>
         <div className="pv-pref-row">
-          <div><b>Визуальные эффекты</b><small>Стекло, подсветка курсора и анимации.</small></div>
-          <Switch data-action-motion="pref-motion" aria-label="Визуальные эффекты" checked={prefs.motion} onCheckedChange={onMotion} />
+          <div><b>{tr("Визуальные эффекты")}</b><small>{tr("Стекло, подсветка курсора и анимации.")}</small></div>
+          <Switch data-action-motion="pref-motion" aria-label={tr("Визуальные эффекты")} checked={prefs.motion} onCheckedChange={onMotion} />
         </div>
         <div className="pv-pref-row">
-          <div><b>Основное окно поверх остальных</b><small>Компактная панель всегда поверх окон.</small></div>
-          <Switch data-action-motion="pin" aria-label="Основное окно поверх остальных" checked={prefs.mainOnTop} onCheckedChange={onTop} />
+          <div><b>{tr("Основное окно поверх остальных")}</b><small>{tr("Компактная панель всегда поверх окон.")}</small></div>
+          <Switch data-action-motion="pin" aria-label={tr("Основное окно поверх остальных")} checked={prefs.mainOnTop} onCheckedChange={onTop} />
         </div>
       </DialogContent>
     </Dialog>
@@ -424,21 +429,22 @@ const tuningEffects = [["vfg", "Генерация кадров"], ["sr", "RTX S
 const targets = [24, 30, 48, 60, 72, 90, 100, 120, 144, 165, 180, 240].map((value) => [value, `${value} FPS`]);
 
 const QueueProgress=React.memo(function QueueProgress({rows,job,index,count,paused}){
+  useUiLanguage();
   const short=path=>path?.split(/[\\/]/).pop();
   return <div className="running-list">
-          <strong>Очередь · {count||rows.length} файлов</strong>
+          <strong>{tr("Очередь ·")} {count||rows.length} {tr("файлов")}</strong>
           {(rows.length?rows.map(r=>r.source.path):[job?.input,...(job?.queue||[]).map(r=>r.input)]).map((path,i)=>{
             const n=i+1+(rows.length?0:job?.completed||0);
-            return <div key={n} aria-current={n===(index||1)?"step":undefined}><span>{n} · {short(path)}</span><small>{n<(index||1)?"Пройден":n===(index||1)?paused?"Пауза":"В работе":"Ожидает"}</small></div>
+            return <div key={n} aria-current={n===(index||1)?"step":undefined}><span>{n} · {short(path)}</span><small>{n<(index||1)?tr("Пройден"):n===(index||1)?paused?tr("Приостановлено"):tr("В работе"):tr("Ожидает")}</small></div>
           })}
         </div>;
 });
 function timeLabel(seconds){
- if(!Number.isFinite(seconds)||seconds<0)return 'уточняется'
+ if(!Number.isFinite(seconds)||seconds<0)return tr("уточняется")
  const s=Math.max(1,Math.round(seconds))
- if(s<60)return s+' с'
- if(s<3600)return Math.floor(s/60)+' мин '+s%60+' с'
- return Math.floor(s/3600)+' ч '+Math.floor(s%3600/60)+' мин'
+ if(s<60)return s+tr(" с")
+ if(s<3600)return Math.floor(s/60)+tr(" мин ")+s%60+tr(" с")
+ return Math.floor(s/3600)+tr(" ч ")+Math.floor(s%3600/60)+tr(" мин")
 }
 function readPrefs(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}}
 function savePrefs(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
@@ -485,14 +491,14 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
   const [cleanup,setCleanup]=useState(null)
   const [gpu,setGpu]=useState(''),[profile,selectGPU]=useState(''),[measuring,setMeasuring]=useState(false),[version,revision]=useState(0)
   const machine=profile||gpu
-  useEffect(()=>{if(open&&!gpu)invoke('export_adapter').then(g=>setGpu(g||'Текущий ПК')).catch(()=>setGpu('Текущий ПК'))},[open])
+  useEffect(()=>{if(open&&!gpu)invoke('export_adapter').then(g=>setGpu(g||tr("Текущий ПК"))).catch(()=>setGpu(tr("Текущий ПК")))},[open])
   const cards=[...new Set([gpu,referenceGPU,...(readPrefs('pv.cards')||[])].filter(Boolean))]
   async function measure(){
     const item=snapshot()[index]
     setMeasuring(true)
     try{await task(async()=>{
       const result=await invoke('export_measure',{job:{...item.opt,input:item.source.path,folder:item.folder,settings:item.fx}})
-      if(!(result?.fps>0))throw Error('Замер не завершён')
+      if(!(result?.fps>0))throw Error(tr("Замер не завершён"))
       saveRate(exportCost(item,gpu).key,result.fps)
       savePrefs('pv.cards',cards);selectGPU('');revision(v=>v+1)
     })}finally{setMeasuring(false)}
@@ -516,7 +522,7 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
   const savedTemplates=library.items.filter(x=>x.kind===kind);
   function saveLibrary(value){
     try{window.localStorage.setItem("panevanta.presets.v1",JSON.stringify(value));setLibrary(value);return true}
-    catch{setError("Не удалось сохранить шаблоны");return false}
+    catch{setError(tr("Не удалось сохранить шаблоны"));return false}
   }
   function saveTemplate(){
     const name=title.trim();
@@ -563,7 +569,7 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
   },[ready]);
   async function control(save,quit=false){
     return task(async()=>{
-      setOperation(save?"Сохраняем паузу…":"Останавливаем экспорт…");
+      setOperation(save?tr("Сохраняем паузу…"):tr("Останавливаем экспорт…"));
       try {
         let current=await invoke("export_status");
         if(current.busy){
@@ -576,7 +582,7 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
           }while(current.busy);
         }
         running.current=false;
-        if(save&&!current.paused&&!current.status?.path)throw Error(current.status?.error||"Не удалось сохранить паузу");
+        if(save&&!current.paused&&!current.status?.path)throw Error(current.status?.error||tr("Не удалось сохранить паузу"));
         if(!save&&current.paused){
           await invoke("export_discard");
           setState({});setOpen(false);
@@ -590,7 +596,7 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
     if(Array.isArray(prev?.list)&&prev.list.length===status.count&&prev.list[status.index-1]?.key&&(!state.job?.input||prev.list[status.index-1].input===state.job.input))estimateRef.current=prev.list
     await invoke("export_resume");
     running.current=true;
-    setState({...state,busy:true,paused:false,status:{...status,error:null,stage:"Восстановление позиции"}});
+    setState({...state,busy:true,paused:false,status:{...status,error:null,stage:tr("Восстановление позиции")}});
     playUi("start");
   });
   const locked=pending||busy||paused;
@@ -669,7 +675,7 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
         return entry
       });
       setUnified(true);edit(list,0);setState({});setUnseen(false);setOpen(true);
-      if(next.errors?.length)setError("Пропущены файлы · "+next.errors.join(" · "));
+      if(next.errors?.length)setError(tr("Пропущены файлы · ")+next.errors.join(" · "));
     });
   }
   function applyPreset(value){
@@ -713,7 +719,7 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
     await invoke("export_start",{job:{...first,queue}});
     running.current=true;
     playUi("start");
-    setState({busy:true,status:{stage:"Открытие файла"}});
+    setState({busy:true,status:{stage:tr("Открытие файла")}});
   });
   const short=path=>path?.split(/[\\/]/).pop();
   function changeExportOpen(next){
@@ -723,106 +729,106 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
     select(false);
   }
   return <Dialog open={open} onOpenChange={changeExportOpen}>
-    <DialogTrigger asChild><Button type="button" className="exp-trigger" data-action-motion="export" disabled={!ready||pending}><Film size={17}/>{paused?"Продолжить экспорт · "+percent+"%":busy?"Экспорт · "+(status.total?String(percent).replace(".",",")+"%":status.stage||"Подготовка"):"Экспорт фото и видео"}<ArrowRight size={16}/></Button></DialogTrigger>
-    {!busy&&!open&&<Button type="button" className="exp-trigger" disabled={pending} data-action-motion="export-show" onClick={()=>clearFiles()}><Trash2 size={16}/>Очистить временные файлы экспорта</Button>}
+    <DialogTrigger asChild><Button type="button" className="exp-trigger" data-action-motion="export" disabled={!ready||pending}><Film size={17}/>{paused?tr("Продолжить экспорт · ")+percent+"%":busy?tr("Экспорт · ")+(status.total?percentText(percent)+"%":localize(status.stage)||tr("Подготовка")):tr("Экспорт фото и видео")}<ArrowRight size={16}/></Button></DialogTrigger>
+    {!busy&&!open&&<Button type="button" className="exp-trigger" disabled={pending} data-action-motion="export-show" onClick={()=>clearFiles()}><Trash2 size={16}/>{tr("Очистить временные файлы экспорта")}</Button>}
     {cleanup&&!open&&!busy&&<div className="exp-decision" role="alertdialog" style={{display:'grid',gap:10,overflowWrap:'anywhere',padding:14,lineHeight:1.45}}>
-      <b>{cleanup.error||(cleanup.done?'Очистка завершена':cleanup.count?'Удалить временные файлы?':'Остатков экспорта нет')}</b>
-      {!!cleanup.count&&<div>Объектов {cleanup.count} · Папок {cleanup.locations} · {(cleanup.bytes/1048576).toFixed(1)} МБ</div>}
-      {!!cleanup.skipped&&<small>Недоступных папок {cleanup.skipped}</small>}
-      <small>Исходники, готовые файлы и сохранённая пауза останутся на месте.</small>
-      <div className="exp-controls"><Button disabled={pending} onClick={()=>setCleanup(null)}>Закрыть</Button>
-      {!!cleanup.count&&!cleanup.done&&<Button disabled={pending} variant="danger" onClick={()=>clearFiles(true)}>Удалить</Button>}</div>
+      <b>{localize(cleanup.error)||(cleanup.done?tr("Очистка завершена"):cleanup.count?tr("Удалить временные файлы?"):tr("Остатков экспорта нет"))}</b>
+      {!!cleanup.count&&<div>{tr("Объектов")} {cleanup.count} {tr("· Папок")} {cleanup.locations} · {(cleanup.bytes/1048576).toFixed(1)} {tr("МБ")}</div>}
+      {!!cleanup.skipped&&<small>{tr("Недоступных папок")} {cleanup.skipped}</small>}
+      <small>{tr("Исходники, готовые файлы и сохранённая пауза останутся на месте.")}</small>
+      <div className="exp-controls"><Button disabled={pending} onClick={()=>setCleanup(null)}>{tr("Закрыть")}</Button>
+      {!!cleanup.count&&!cleanup.done&&<Button disabled={pending} variant="danger" onClick={()=>clearFiles(true)}>{tr("Удалить")}</Button>}</div>
     </div>}
     {unseen&&!open&&!busy&&<Button className="exp-trigger" data-action-motion="export-show" disabled={pending}
       onClick={()=>{setUnseen(false);setOpen(true);playUi("settings");}}>
-      {status.path?"Экспорт завершён":"Результат экспорта"}<ArrowRight size={16}/>
+      {status.path?tr("Экспорт завершён"):tr("Результат экспорта")}<ArrowRight size={16}/>
     </Button>}
-    {closing?<DialogContent mode="export" title="Закрыть RTX Screen Enhancer?" description="Экспорт ещё идёт. Что сделать с готовой частью?">
+    {closing?<DialogContent mode="export" title={tr("Закрыть RTX Screen Enhancer?")} description={tr("Экспорт ещё идёт. Что сделать с готовой частью?")}>
         <div className="exp-decide">
           {operation?<p role="status">{operation}</p>:<>
-          <Button disabled={pending} onClick={()=>control(true,true)}>Сохранить паузу и выйти</Button>
-          <Button variant="danger" disabled={pending} onClick={()=>control(false,true)}>Остановить, удалить временные файлы и выйти</Button>
-          <Button disabled={pending} onClick={()=>setClosing(false)}>Остаться в программе</Button></>}
+          <Button disabled={pending} onClick={()=>control(true,true)}>{tr("Сохранить паузу и выйти")}</Button>
+          <Button variant="danger" disabled={pending} onClick={()=>control(false,true)}>{tr("Остановить, удалить временные файлы и выйти")}</Button>
+          <Button disabled={pending} onClick={()=>setClosing(false)}>{tr("Остаться в программе")}</Button></>}
         </div>
-      </DialogContent>:<DialogContent mode="export" title="Экспорт фото и видео" description="Выберите параметры обработки и сохранения. Исходный файл останется без изменений.">
+      </DialogContent>:<DialogContent mode="export" title={tr("Экспорт фото и видео")} description={tr("Выберите параметры обработки и сохранения. Исходный файл останется без изменений.")}>
       <div className={"exp-body"+(source?" exp-loaded":"")} ref={body}>
-        {showQueue?<QueueProgress rows={rows} job={rows.length?undefined:state.job} index={status.index} count={status.count} paused={paused}/>:!source&&state.job?<p className="exp-name">{short(state.job.input)} · {state.job.format.toUpperCase()} · {state.job.fps?state.job.fps+" FPS":"Исходная частота"}</p>:<Button className="exp-source" data-action-motion="export-source" disabled={locked} onClick={()=>select(false)}>
+        {showQueue?<QueueProgress rows={rows} job={rows.length?undefined:state.job} index={status.index} count={status.count} paused={paused}/>:!source&&state.job?<p className="exp-name">{short(state.job.input)} · {state.job.format.toUpperCase()} · {state.job.fps?state.job.fps+" FPS":tr("Исходная частота")}</p>:<Button className="exp-source" data-action-motion="export-source" disabled={locked} onClick={()=>select(false)}>
           {photo?<Picture size={22}/>:<Film size={22}/>}
-          <span>{source?short(source.path):"Выбрать фото или видео"}{source&&<small>{source.info.width} × {source.info.height} · {source.info.codec.toUpperCase()}{!photo&&" · "+Number(source.info.rate.toFixed(2))+" FPS"}</small>}</span><ArrowRight size={18}/>
+          <span>{source?short(source.path):tr("Выбрать фото или видео")}{source&&<small>{source.info.width} × {source.info.height} · {source.info.codec.toUpperCase()}{!photo&&" · "+Number(source.info.rate.toFixed(2))+" FPS"}</small>}</span><ArrowRight size={18}/>
         </Button>}
         {source&&!showQueue&&<>
           {rows.length>1&&<div className="batch-bar">
-            <div className="exp-toggle" style={{flexBasis:'100%'}}><span>{photo?'Общие настройки для всех фото':'Общие настройки для всех видео'}</span><Switch aria-label="Общие настройки" checked={unified} disabled={locked} onCheckedChange={v=>{if(!v)setRows(snapshot());setUnified(v)}}/></div>
-            <Field id="export-queue" label={"Очередь · "+rows.length} value={String(index)} disabled={locked}
+            <div className="exp-toggle" style={{flexBasis:'100%'}}><span>{photo?tr("Общие настройки для всех фото"):tr("Общие настройки для всех видео")}</span><Switch aria-label={tr("Общие настройки")} checked={unified} disabled={locked} onCheckedChange={v=>{if(!v)setRows(snapshot());setUnified(v)}}/></div>
+            <Field id="export-queue" label={tr("Очередь · ")+rows.length} value={String(index)} disabled={locked}
               options={rows.map((r,i)=>[String(i),(i+1)+". "+short(r.source.path)])}
               onChange={v=>edit(snapshot(),+v)}/>
-            {!unified&&<Button data-action-motion="export-show" disabled={locked} onClick={copyGroup}>{photo?"Ко всем фото":"Ко всем видео"}</Button>}
-            <Button data-action-motion="export-cancel" variant="danger" disabled={locked} onClick={()=>edit(snapshot().filter((_,i)=>i!==index),Math.max(0,index-1))}>Убрать</Button>
+            {!unified&&<Button data-action-motion="export-show" disabled={locked} onClick={copyGroup}>{photo?tr("Ко всем фото"):tr("Ко всем видео")}</Button>}
+            <Button data-action-motion="export-cancel" variant="danger" disabled={locked} onClick={()=>edit(snapshot().filter((_,i)=>i!==index),Math.max(0,index-1))}>{tr("Убрать")}</Button>
           </div>}
           <div className="batch-bar templates">
-            <input data-action-motion="export-preset" aria-label="Имя шаблона" disabled={locked} placeholder="Имя шаблона" value={title} maxLength={46} onChange={e=>nameTemplate(e.target.value)}/>
-            <Button data-action-motion="export-show" disabled={locked||!title.trim()} onClick={saveTemplate}>{savedTemplates.some(t=>t.name===title.trim())?"Обновить":"Сохранить шаблон"}</Button>
+            <input data-action-motion="export-preset" aria-label={tr("Имя шаблона")} disabled={locked} placeholder={tr("Имя шаблона")} value={title} maxLength={46} onChange={e=>nameTemplate(e.target.value)}/>
+            <Button data-action-motion="export-show" disabled={locked||!title.trim()} onClick={saveTemplate}>{savedTemplates.some(t=>t.name===title.trim())?tr("Обновить"):tr("Сохранить шаблон")}</Button>
             {savedTemplates.some(t=>t.id===preset)&&<>
-              <Button data-action-motion="export-show" aria-pressed={library.defaults[kind]===preset} disabled={locked} onClick={()=>saveLibrary({...library,defaults:{...library.defaults,[kind]:library.defaults[kind]===preset?null:preset}})}>{library.defaults[kind]===preset?"✓ По умолчанию":"Сделать основным"}</Button>
-              <Button data-action-motion="export-cancel" disabled={locked} onClick={()=>{if(saveLibrary({items:library.items.filter(t=>t.id!==preset),defaults:{...library.defaults,[kind]:library.defaults[kind]===preset?null:library.defaults[kind]}}))setPreset("custom")}}>Удалить шаблон</Button>
+              <Button data-action-motion="export-show" aria-pressed={library.defaults[kind]===preset} disabled={locked} onClick={()=>saveLibrary({...library,defaults:{...library.defaults,[kind]:library.defaults[kind]===preset?null:preset}})}>{library.defaults[kind]===preset?tr("✓ По умолчанию"):tr("Сделать основным")}</Button>
+              <Button data-action-motion="export-cancel" disabled={locked} onClick={()=>{if(saveLibrary({items:library.items.filter(t=>t.id!==preset),defaults:{...library.defaults,[kind]:library.defaults[kind]===preset?null:library.defaults[kind]}}))setPreset("custom")}}>{tr("Удалить шаблон")}</Button>
             </>}
           </div>
           <div className="exp-fields">
-            <Field id="export-preset"  label="Пресет" value={preset} disabled={locked} onChange={applyPreset}
-              options={[[ "custom","Свои настройки"],...savedTemplates.map(t=>[t.id,(library.defaults[kind]===t.id?"★ ":"")+t.name]),["small","Компактный · 720p"],...!photo&&source.info.rate<=60?[["smooth","Плавность · 60 FPS"]]:[],["master","Детали · 4K"],...source.info.hdr?[]:[["hdr","Кино · HDR"]]]} />
-            {field("height","Разрешение",[[0,"Исходное"],[480,"480p"],[720,"HD · 720p"],[1080,"Full HD · 1080p"],[1440,"QHD · 1440p"],[2160,"4K · 2160p"],[4320,"8K · 4320p"]])}
-            {field("format",photo?"Формат":"Кодек NVIDIA",formats)}
-            {!photo&&field("container","Контейнер",[["mkv","MKV"],["mp4","MP4"]])}
-            {field("quality","Качество файла",[[0,"Экономное"],[1,"Баланс"],[2,"Максимум"]],false,["png","bmp","tiff"].includes(opt.format))}
+            <Field id="export-preset"  label={tr("Пресет")} value={preset} disabled={locked} onChange={applyPreset}
+              options={[[ "custom",tr("Свои настройки")],...savedTemplates.map(t=>[t.id,(library.defaults[kind]===t.id?"★ ":"")+t.name]),["small",tr("Компактный · 720p")],...!photo&&source.info.rate<=60?[["smooth",tr("Плавность · 60 FPS")]]:[],["master",tr("Детали · 4K")],...source.info.hdr?[]:[["hdr",tr("Кино · HDR")]]]} />
+            {field("height",tr("Разрешение"),[[0,tr("Исходное")],[480,"480p"],[720,"HD · 720p"],[1080,"Full HD · 1080p"],[1440,"QHD · 1440p"],[2160,"4K · 2160p"],[4320,"8K · 4320p"]])}
+            {field("format",photo?tr("Формат"):tr("Кодек NVIDIA"),formats)}
+            {!photo&&field("container",tr("Контейнер"),[["mkv","MKV"],["mp4","MP4"]])}
+            {field("quality",tr("Качество файла"),[[0,tr("Экономное")],[1,tr("Баланс")],[2,tr("Максимум")]],false,["png","bmp","tiff"].includes(opt.format))}
           </div>
-          {!photo&&opt.fast&&opt.fps>0&&<small>Быстрый режим · промежуточная обработка до {(opt.height||source.info.height)>1440?1440:(opt.height||source.info.height)>1080?1080:900}p. Готовый файл сохраняет выбранное разрешение. Возможна потеря деталей.</small>}
-          {!photo&&<small>{opt.container==="mkv"?"MKV сохраняет звуковые дорожки и субтитры.":"MP4 · звук AAC, без субтитров."}</small>}
+          {!photo&&opt.fast&&opt.fps>0&&<small>{tr("Быстрый режим · промежуточная обработка до")} {(opt.height||source.info.height)>1440?1440:(opt.height||source.info.height)>1080?1080:900}{tr("p. Готовый файл сохраняет выбранное разрешение. Возможна потеря деталей.")}</small>}
+          {!photo&&<small>{opt.container==="mkv"?tr("MKV сохраняет звуковые дорожки и субтитры."):tr("MP4 · звук AAC, без субтитров.")}</small>}
           <section className="exp-section">
-            <h3><Layers3 size={17}/> Эффекты RTX</h3>
+            <h3><Layers3 size={17}/> {tr("Эффекты RTX")}</h3>
             <div className="exp-fields exp-effects">
-              {!photo&&<div className="exp-toggle"><span>Быстрый VFG</span><Switch aria-label="Быстрый VFG" data-action-motion="export-fps" checked={!!opt.fast} disabled={locked||!opt.fps||(opt.height||source.info.height)<=900} onCheckedChange={v=>change("fast",v)}/></div>}
+              {!photo&&<div className="exp-toggle"><span>{tr("Быстрый VFG")}</span><Switch aria-label={tr("Быстрый VFG")} data-action-motion="export-fps" checked={!!opt.fast} disabled={locked||!opt.fps||(opt.height||source.info.height)<=900} onCheckedChange={v=>change("fast",v)}/></div>}
               {toggle("sr","RTX SR")}{toggle("hdr","RTX HDR",source.info.hdr)}
-              {fx.hdr&&field("peak","Пик HDR",Array.from(new Set([400,500,600,1000,1500,2000,fx.peak])).sort((a,b)=>a-b).map(v=>[v,v+" нит"]),true)}
-              {!photo&&field("fps","Генерация VFG",[[0,"Без генерации"],...[30,48,50,60,90,120].filter(v=>v>=source.info.rate).map(v=>[v,v+" FPS"])])}
-              {!photo&&field("quality","Качество VFG",qualities,true,!opt.fps)}
-              {!photo&&<div style={{gridColumn:'1 / -1'}}><div className="exp-toggle"><span>Пропуск повторов</span><Switch data-action-motion="export-fps" aria-label="Пропуск повторов" aria-describedby="skip-warning" checked={!!opt.skipRepeats} disabled={locked} onCheckedChange={v=>change('skipRepeats',v)}/></div><small id="skip-warning" style={{display:'block',marginTop:6,lineHeight:1.4}}>Пропуск повторов может работать нестабильно. Если движение дёргается, отключите его.</small></div>}
+              {fx.hdr&&field("peak",tr("Пик HDR"),Array.from(new Set([400,500,600,1000,1500,2000,fx.peak])).sort((a,b)=>a-b).map(v=>[v,v+tr(" нит")]),true)}
+              {!photo&&field("fps",tr("Генерация VFG"),[[0,tr("Без генерации")],...[30,48,50,60,90,120].filter(v=>v>=source.info.rate).map(v=>[v,v+" FPS"])])}
+              {!photo&&field("quality",tr("Качество VFG"),qualities,true,!opt.fps)}
+              {!photo&&<div style={{gridColumn:'1 / -1'}}><div className="exp-toggle"><span>{tr("Пропуск повторов")}</span><Switch data-action-motion="export-fps" aria-label={tr("Пропуск повторов")} aria-describedby="skip-warning" checked={!!opt.skipRepeats} disabled={locked} onCheckedChange={v=>change('skipRepeats',v)}/></div><small id="skip-warning" style={{display:'block',marginTop:6,lineHeight:1.4}}>{tr("Пропуск повторов может работать нестабильно. Если движение дёргается, отключите его.")}</small></div>}
             </div>
           </section>
           <section className="exp-section">
             {toggle("nr","DLSS 5 · Neural Rendering",!nrAvailable)}
-            {!nrAvailable&&<small>Библиотека DLSS NR недоступна</small>}
+            {!nrAvailable&&<small>{tr("Библиотека DLSS NR недоступна")}</small>}
             {fx.nr&&<div className="exp-nr">
               <div className="exp-fields">
-                {field("nrStyle","Стиль NR",nrStyles,true)}
-                {field("nrResolution","Разрешение NR",[...nrResolutions.slice(0,-1),[0,"По кадру"]],true)}
-                {field("nrPasses","Проходы NR",nrPasses,true)}
-                {toggle("nrDetail","Лица и текстуры")}
-                {toggle("nrAutoMask","Автомаска")}{toggle("nrUiCorrection","Коррекция интерфейса")}
+                {field("nrStyle",tr("Стиль NR"),nrStyles,true)}
+                {field("nrResolution",tr("Разрешение NR"),[...nrResolutions.slice(0,-1),[0,tr("По кадру")]],true)}
+                {field("nrPasses",tr("Проходы NR"),nrPasses,true)}
+                {toggle("nrDetail",tr("Лица и текстуры"))}
+                {toggle("nrAutoMask",tr("Автомаска"))}{toggle("nrUiCorrection",tr("Коррекция интерфейса"))}
               </div>
-              {[["nrTone","Локальный тон"],["nrStructure","Структура"],["nrSkin","Кожа"]].map(([key,label])=><NrLevel key={key} id={"file-"+key} value={fx[key]} label={label} onCommit={v=>change(key,v,true)} disabled={locked||key!=="nrTone"&&!fx.nrDetail}/>)}
+              {[["nrTone",tr("Локальный тон")],["nrStructure",tr("Структура")],["nrSkin",tr("Кожа")]].map(([key,label])=><NrLevel key={key} id={"file-"+key} value={fx[key]} label={label} onCommit={v=>change(key,v,true)} disabled={locked||key!=="nrTone"&&!fx.nrDetail}/>)}
             </div>}
           </section>
-          <Button className="exp-folder" data-action-motion="export-folder" disabled={locked} onClick={()=>select(true)}><span>Папка · {folder}</span><ArrowRight size={16}/></Button>
+          <Button className="exp-folder" data-action-motion="export-folder" disabled={locked} onClick={()=>select(true)}><span>{tr("Папка ·")} {folder}</span><ArrowRight size={16}/></Button>
         </>}
-        {source?.info.hdr&&<p>Исходный HDR будет преобразован в SDR до обработки.</p>}
-        {active&&<p>Остановите обработку экрана перед экспортом.</p>}
+        {source?.info.hdr&&<p>{tr("Исходный HDR будет преобразован в SDR до обработки.")}</p>}
+        {active&&<p>{tr("Остановите обработку экрана перед экспортом.")}</p>}
         {source&&!photo&&!busy&&!paused&&<section className="gpu-time">
-          <Field id="estimate-gpu" label="Видеокарта для прогноза" options={cards.map(g=>[g,g])} value={machine} disabled={locked||!gpu} onChange={selectGPU}/>
-          <Button type="button" data-action-motion="export-measure" disabled={locked||active||!gpu} onClick={measure}>{measuring?'Идёт пробный рендер…':'Замерить на этом ПК'}</Button>
-          <small>{measuring?'Обрабатываю фрагмент выбранного видео. Образец удалится автоматически.':'Замер использует текущие параметры и до 8 секунд выбранного ролика. Выбор карты меняет только прогноз.'}</small>
+          <Field id="estimate-gpu" label={tr("Видеокарта для прогноза")} options={cards.map(g=>[g,g])} value={machine} disabled={locked||!gpu} onChange={selectGPU}/>
+          <Button type="button" data-action-motion="export-measure" disabled={locked||active||!gpu} onClick={measure}>{measuring?tr("Идёт пробный рендер…"):tr("Замерить на этом ПК")}</Button>
+          <small>{measuring?tr("Обрабатываю фрагмент выбранного видео. Образец удалится автоматически."):tr("Замер использует текущие параметры и до 8 секунд выбранного ролика. Выбор карты меняет только прогноз.")}</small>
         </section>}
       </div>
       {(busy||paused||source||error||status.error||status.path||pollError)&&<div className="exp-footer">
-        {!busy&&!paused&&source&&!status.path&&estimates.length>0&&<div className="time-preview"><b>Примерно {timeLabel(estimates.reduce((n,e)=>n+e.seconds,0))}{estimates.length>1?' на всю очередь':''}</b>{!photo&&<small>{estimates.every(e=>e.measured)?'Замер · '+machine:estimates.every(e=>e.measured||e.reference)?'По замерам · '+machine:'Ориентир · '+referenceGPU+' · уточните замером'}{estimates[index]&&' · '+Math.round(estimates[index].speed)+' кадр/с'}</small>}</div>}
-        {pollError&&<p role="status">Повторное подключение…</p>}
-        {(error||status.error)&&<p role="alert">{error||status.error}</p>}
-        {(busy||paused)&&<div role="status">{status.count>1&&status.file&&<div className="exp-name">{status.index} / {status.count} · {status.file}</div>}<div className="render-line"><span>{operation||status.stage} · {status.frames||0} кадров{status.total?' · '+(percent===0&&status.frames?'<0,1':String(percent).replace('.',','))+'%':''}</span>{status.speed>0&&<span>{status.speed} кадр/с{cur&&cur.rate>1?' · '+(status.speed/cur.rate).toFixed(2).replace('.',',')+'×':''}</span>}</div>{busy&&remain!=null&&<div className="render-line eta-live"><span>{status.count>1?'Файл':'Осталось'} ≈ {timeLabel(fileRemain)}</span>{status.count>1&&estimates.length===status.count&&<strong>Вся очередь ≈ {timeLabel(remain)}</strong>}</div>}<progress aria-label="Ход экспорта" max="100" value={status.total?percent:undefined}/></div>}
-        {status.path&&!busy&&<Button className="exp-folder" data-action-motion="export-show" onClick={()=>task(()=>invoke("export_reveal"))}><span>{status.count>1?"Готово · "+status.count+" файлов · Показать последний":"Показать в папке · "+short(status.path)}</span><ArrowRight size={16}/></Button>}
-        {(busy||paused)&&confirmCancel?<div className="exp-decision" role="alertdialog" aria-label="Подтвердить отмену"><b>{paused?'Удалить сохранённый прогресс?':'Прервать экспорт? Прогресс текущего файла будет потерян.'}</b><div className="exp-controls"><Button autoFocus disabled={pending} data-action-motion="export-show" onClick={()=>askCancel(false)}>Назад</Button><Button variant="danger" data-action-motion="export-cancel" disabled={pending} onClick={()=>{askCancel(false);control(false)}}>{paused?'Удалить':'Да, прервать'}</Button></div></div>:busy||paused?<div className="exp-controls">
-          {paused?<Button disabled={pending||active} data-action-motion="export-run" onClick={resume}><Play size={16}/>Продолжить</Button>:(!photo||rows.length>1)&&<Button data-action-motion="export-run" disabled={pending||canceling||status.stage==="Сохранение и проверка"} onClick={()=>control(true)}>Пауза</Button>}
-          <Button data-action-motion="export-cancel" variant="danger" disabled={pending||canceling} onClick={()=>askCancel(true)}>{canceling?"Отмена…":paused?"Удалить паузу":"Отменить экспорт"}</Button>
+        {!busy&&!paused&&source&&!status.path&&estimates.length>0&&<div className="time-preview"><b>{tr("Примерно")} {timeLabel(estimates.reduce((n,e)=>n+e.seconds,0))}{estimates.length>1?tr(" на всю очередь"):''}</b>{!photo&&<small>{estimates.every(e=>e.measured)?tr("Замер · ")+machine:estimates.every(e=>e.measured||e.reference)?tr("По замерам · ")+machine:tr("Ориентир · ")+referenceGPU+tr(" · уточните замером")}{estimates[index]&&' · '+Math.round(estimates[index].speed)+tr(" кадр/с")}</small>}</div>}
+        {pollError&&<p role="status">{tr("Повторное подключение…")}</p>}
+        {(error||status.error)&&<p role="alert">{localize(error||status.error)}</p>}
+        {(busy||paused)&&<div role="status">{status.count>1&&status.file&&<div className="exp-name">{status.index} / {status.count} · {status.file}</div>}<div className="render-line"><span>{localize(operation||status.stage)} · {status.frames||0} {tr("кадров")}{status.total?' · '+(percent===0&&status.frames?(isEnglish()?'<0.1':'<0,1'):percentText(percent))+'%':''}</span>{status.speed>0&&<span>{status.speed} {tr("кадр/с")}{cur&&cur.rate>1?' · '+percentText((status.speed/cur.rate).toFixed(2))+'×':''}</span>}</div>{busy&&remain!=null&&<div className="render-line eta-live"><span>{status.count>1?tr("Файл"):tr("Осталось")} ≈ {timeLabel(fileRemain)}</span>{status.count>1&&estimates.length===status.count&&<strong>{tr("Вся очередь ≈")} {timeLabel(remain)}</strong>}</div>}<progress aria-label={tr("Ход экспорта")} max="100" value={status.total?percent:undefined}/></div>}
+        {status.path&&!busy&&<Button className="exp-folder" data-action-motion="export-show" onClick={()=>task(()=>invoke("export_reveal"))}><span>{status.count>1?tr("Готово · ")+status.count+tr(" файлов · Показать последний"):tr("Показать в папке · ")+short(status.path)}</span><ArrowRight size={16}/></Button>}
+        {(busy||paused)&&confirmCancel?<div className="exp-decision" role="alertdialog" aria-label={tr("Подтвердить отмену")}><b>{paused?tr("Удалить сохранённый прогресс?"):tr("Прервать экспорт? Прогресс текущего файла будет потерян.")}</b><div className="exp-controls"><Button autoFocus disabled={pending} data-action-motion="export-show" onClick={()=>askCancel(false)}>{tr("Назад")}</Button><Button variant="danger" data-action-motion="export-cancel" disabled={pending} onClick={()=>{askCancel(false);control(false)}}>{paused?tr("Удалить"):tr("Да, прервать")}</Button></div></div>:busy||paused?<div className="exp-controls">
+          {paused?<Button disabled={pending||active} data-action-motion="export-run" onClick={resume}><Play size={16}/>{tr("Продолжить")}</Button>:(!photo||rows.length>1)&&<Button data-action-motion="export-run" disabled={pending||canceling||status.stage==="Сохранение и проверка"} onClick={()=>control(true)}>{tr("Пауза")}</Button>}
+          <Button data-action-motion="export-cancel" variant="danger" disabled={pending||canceling} onClick={()=>askCancel(true)}>{canceling?tr("Отмена…"):paused?tr("Удалить паузу"):tr("Отменить экспорт")}</Button>
         </div>:
-          source&&<Button data-action-motion="export-run" variant="default" size="launch" disabled={locked||active} onClick={start}><Play size={17}/>{rows.length>1?"Начать экспорт · "+rows.length:"Начать экспорт"}</Button>}
+          source&&<Button data-action-motion="export-run" variant="default" size="launch" disabled={locked||active} onClick={start}><Play size={17}/>{rows.length>1?tr("Начать экспорт · ")+rows.length:tr("Начать экспорт")}</Button>}
       </div>}
     </DialogContent>}
   </Dialog>;
@@ -902,13 +908,13 @@ function TuneDialog({ ready, source, settings, nrAvailable, beforeStart, onApply
     setWorking(true);
     setError("");
     setResult(null);
-    setStep("Проверяю выбранное окно…");
+    setStep(tr("Проверяю выбранное окно…"));
     try {
       await beforeStart();
       const next = await tuneWindow({
         invoke: (cmd, args) => invoke(cmd, cmd === "begin_tuning" ? { ...args, before: original.current } : args),
         source: device.current, settings, goal, effects, nrAvailable, signal: task.signal,
-        progress: (label, index) => setStep(`Замер ${index} · ${label}`),
+        progress: (label, index) => setStep(tr("Замер {0} · {1}", index, label)),
       });
       setResult(next);
       play(next.reached ? "tuneResult" : "tuneFallback");
@@ -945,43 +951,43 @@ function TuneDialog({ ready, source, settings, nrAvailable, beforeStart, onApply
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button data-action-motion="tune" variant="glass" type="button" disabled={!ready || !source || source.id.screen} className="pv-tune-button">
-          <ScanLine size={16} /> Автоподбор
+          <ScanLine size={16} /> {tr("Автоподбор")}
         </Button>
       </DialogTrigger>
-      <DialogContent mode="tune" title="Автоподбор настроек" description="Запустите видео или игру в выбранном окне. Во время замеров держите источник открытым и оставьте сцену в движении.">
+      <DialogContent mode="tune" title={tr("Автоподбор настроек")} description={tr("Запустите видео или игру в выбранном окне. Во время замеров держите источник открытым и оставьте сцену в движении.")}>
         <div className="pv-tune-controls">
-          <Field id="tune-goal" label="Целевой вывод" options={targets} value={goal}
+          <Field id="tune-goal" label={tr("Целевой вывод")} options={targets} value={goal}
             onChange={(value) => { play("tuneGoal"); setGoal(Number(value)); setResult(null); }} disabled={working || saving} />
           <div className="pv-tune-effects">
             {tuningEffects.map(([key, name]) => <label key={key}>
               <input data-action-motion={"tune-" + key} type="checkbox" checked={Boolean(effects[key])} disabled={working || saving || (key === "nr" && !nrAvailable)}
                 onChange={(event) => { play(settingSound(key, event.target.checked)); setEffects({ ...effects, [key]: event.target.checked }); setResult(null); }} />
-              {name}
+              {tr(name)}
             </label>)}
           </div>
           <div className="pv-tune-status" data-tune-state={working ? "running" : error ? "error" : result ? "done" : undefined} aria-live="polite">
-            {working && <p>{step}</p>}
-            {!!error && <p data-error>{error}</p>}
-            {!!result && !best && <p data-error>{result.results.find((trial) => trial.error)?.error || "Замер не дал устойчивых кадров."}</p>}
+            {working && <p>{localize(step)}</p>}
+            {!!error && <p data-error>{localize(error)}</p>}
+            {!!result && !best && <p data-error>{localize(result.results.find((trial) => trial.error)?.error) || tr("Замер не дал устойчивых кадров.")}</p>}
             {best && <>
-              <h3>{result.reached ? "Цель достигнута" : "Цель на тесте не достигнута"}</h3>
-              <p>{best.label} · <b>{displayNumber(best.fps)} FPS</b> · минимум {displayNumber(best.low)} FPS · {displayNumber(best.delay)} мс</p>
-              <p>{best.settings.height ? `До ${best.settings.height}p` : "Исходное разрешение"}{best.settings.multiplier > 1 ? ` · VFG ${best.settings.multiplier}×` : ""}{best.settings.nr ? ` · NR ${best.settings.nrResolution ? `${best.settings.nrResolution}p` : "дисплей"}` : ""}</p>
-              {best.hz > 0 && best.hz < goal && <p>Частота дисплея в этом сеансе — {displayNumber(best.hz)} Гц.</p>}
-              {!result.reached && <p>Если замеру мешала фоновая нагрузка, закройте лишние приложения, переключите профиль питания на производительный и повторите тест.</p>}
+              <h3>{result.reached ? tr("Цель достигнута") : tr("Цель на тесте не достигнута")}</h3>
+              <p>{localize(best.label)} · <b>{displayNumber(best.fps)} FPS</b> {tr("· минимум")} {displayNumber(best.low)} FPS · {displayNumber(best.delay)} {tr("мс")}</p>
+              <p>{best.settings.height ? tr("До {0}p", best.settings.height) : tr("Исходное разрешение")}{best.settings.multiplier > 1 ? ` · VFG ${best.settings.multiplier}×` : ""}{best.settings.nr ? ` · NR ${best.settings.nrResolution ? `${best.settings.nrResolution}p` : tr("дисплей")}` : ""}</p>
+              {best.hz > 0 && best.hz < goal && <p>{tr("Частота дисплея в этом сеансе —")} {displayNumber(best.hz)} {tr("Гц.")}</p>}
+              {!result.reached && <p>{tr("Если замеру мешала фоновая нагрузка, закройте лишние приложения, переключите профиль питания на производительный и повторите тест.")}</p>}
               <details onToggle={(event) => play(event.currentTarget.open ? "tuneDetails" : "tuneFold")}>
-                <summary data-action-motion="tune-details">Все замеры</summary>
-                <ul>{result.results.map((trial, index) => <li key={index}>{trial.label} · {trial.error || `${displayNumber(trial.fps)} FPS · ${displayNumber(trial.delay)} мс`}</li>)}</ul>
+                <summary data-action-motion="tune-details">{tr("Все замеры")}</summary>
+                <ul>{result.results.map((trial, index) => <li key={index}>{localize(trial.label)} · {localize(trial.error) || tr("{0} FPS · {1} мс", displayNumber(trial.fps), displayNumber(trial.delay))}</li>)}</ul>
               </details>
             </>}
-            {!working && !result && !error && step === "Автоподбор отменён." && <p>{step}</p>}
+            {!working && !result && !error && step === "Автоподбор отменён." && <p>{localize(step)}</p>}
           </div>
           <div className="pv-tune-actions">
             {working
-              ? <Button data-action-motion="tune-cancel" variant="glass" type="button" onClick={cancelTuning}>Отменить</Button>
-              : <Button data-action-motion={result ? "tune-retry" : "tune-start"} variant="glass" type="button" disabled={!ready || saving || !Object.values(effects).some(Boolean)} onClick={start}>{result ? "Повторить" : "Начать замер"}</Button>}
+              ? <Button data-action-motion="tune-cancel" variant="glass" type="button" onClick={cancelTuning}>{tr("Отменить")}</Button>
+              : <Button data-action-motion={result ? "tune-retry" : "tune-start"} variant="glass" type="button" disabled={!ready || saving || !Object.values(effects).some(Boolean)} onClick={start}>{result ? tr("Повторить") : tr("Начать замер")}</Button>}
             {!!best && !working && <Button data-action-motion="tune-apply" type="button" disabled={!ready || saving} onClick={apply}>
-              {result.reached ? "Применить" : "Применить лучший замер"}
+              {result.reached ? tr("Применить") : tr("Применить лучший замер")}
             </Button>}
           </div>
         </div>
@@ -993,6 +999,8 @@ function TuneDialog({ ready, source, settings, nrAvailable, beforeStart, onApply
 function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialNrAvailable = false }) {
   const embedded = Boolean(compactStatus);
   const [prefs, setPrefs] = useState(initialPrefs);
+  const english = prefs.language === "en";
+  const languageLabel = english ? "Переключить на русский" : "Switch to English";
   const prefsRef = useRef(initialPrefs);
   const lastFactor = useRef(initialPrefs.lastMultiplier ?? 4);
   const saveQueue = useRef(Promise.resolve());
@@ -1270,33 +1278,42 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
           <div data-tauri-drag-region={dragRegion}><strong>RTX Screen</strong><small>ENHANCER</small></div>
         </div>
         <div className="pv-title-actions">
-          {!embedded && <Button type="button" variant="glass" className="pv-boosty" data-action-motion="boosty" aria-label="Поддержать Shalfey-Predskazatel на Boosty" data-tooltip="Поддержать Shalfey-Predskazatel на Boosty" onClick={() => invoke("open_boosty").catch(report)}><Heart size={16} strokeWidth={2} fill="currentColor" aria-hidden="true"/><span>Boosty</span></Button>}
-          <IconButton data-action-motion="sound" icon={prefs.sound ? Volume2 : VolumeX} label={prefs.sound ? "Выключить звуки" : "Включить звуки"} aria-pressed={prefs.sound} onClick={() => changePrefs({ sound: !prefs.sound })} disabled={!ready} />
-          <IconButton data-action-motion="motion" icon={Sparkles} label={prefs.motion ? "Выключить визуальные эффекты" : "Включить визуальные эффекты"} aria-pressed={prefs.motion} onClick={() => changePrefs({ motion: !prefs.motion }, settingSound("motion", !prefs.motion))} disabled={!ready} />
-          <IconButton data-action-motion="theme-cycle" icon={dark ? Sun : Moon} label={dark ? "Включить светлую тему" : "Включить тёмную тему"} onClick={() => changePrefs({ theme: dark ? "light" : "dark" }, dark ? "themeLight" : "themeDark")} disabled={!ready} />
+          {!embedded && <Button type="button" variant="glass" className="pv-boosty" data-action-motion="boosty" aria-label={tr("Поддержать Shalfey-Predskazatel на Boosty")} data-tooltip={tr("Поддержать Shalfey-Predskazatel на Boosty")} onClick={() => invoke("open_boosty").catch(report)}>
+            <img className="pv-boosty-logo" alt="" draggable={false}
+              src={(prefs.classicPalette ?? defaults.classicPalette) ? "./boosty.svg" : dark ? "./boosty-white.svg" : "./boosty-dark.svg"} />
+            <span>Boosty</span>
+          </Button>}
+          <IconButton data-action-motion="sound" icon={prefs.sound ? Volume2 : VolumeX} label={prefs.sound ? tr("Выключить звуки") : tr("Включить звуки")} aria-pressed={prefs.sound} onClick={() => changePrefs({ sound: !prefs.sound })} disabled={!ready} />
+          <IconButton data-action-motion="motion" icon={Sparkles} label={prefs.motion ? tr("Выключить визуальные эффекты") : tr("Включить визуальные эффекты")} aria-pressed={prefs.motion} onClick={() => changePrefs({ motion: !prefs.motion }, settingSound("motion", !prefs.motion))} disabled={!ready} />
+          <Button type="button" size="icon" className="pv-language" data-action-motion="language-cycle"
+            aria-label={languageLabel} data-tooltip={languageLabel} disabled={!ready}
+            onClick={() => changePrefs({ language: english ? "ru" : "en" }, "theme")}>
+            {english ? "RU" : "EN"}
+          </Button>
+          <IconButton data-action-motion="theme-cycle" icon={dark ? Sun : Moon} label={dark ? tr("Включить светлую тему") : tr("Включить тёмную тему")} onClick={() => changePrefs({ theme: dark ? "light" : "dark" }, dark ? "themeLight" : "themeDark")} disabled={!ready} />
           <InterfaceSettings prefs={prefs} ready={ready} onPalette={(classicPalette)=>changePrefs({classicPalette},"theme")} onOpenChange={(open) => play(open ? "settings" : "settingsClose")} onTheme={(theme) => changePrefs({ theme }, theme === "system" ? "theme" : theme === "dark" ? "themeDark" : "themeLight")} onMotion={(motion) => changePrefs({ motion }, settingSound("motion", motion))} onSound={(sound) => changePrefs({ sound })} onTop={(mainOnTop) => changePrefs({ mainOnTop }, settingSound("mainOnTop", mainOnTop))} />
           {!embedded && <StatusChip status={status} />}
           <div className="pv-window-controls">
-            {!embedded && desktop && <IconButton data-action-motion="mini" icon={PictureInPicture2} label="Открыть мини-панель" disabled={!ready}
+            {!embedded && desktop && <IconButton data-action-motion="mini" icon={PictureInPicture2} label={tr("Открыть мини-панель")} disabled={!ready}
               onClick={() => invoke("show_compact_panel").catch(report)} />}
-            <IconButton data-action-motion="minimize" icon={Minus} label="Свернуть" onClick={windowAction("minimize", "minimize")} />
-            <IconButton data-action-motion="maximize" icon={Maximize} label="Развернуть или восстановить" onClick={windowAction("toggleMaximize", "maximize")} />
-            <IconButton data-action-motion="to-tray" icon={X} label="Свернуть RTX Screen Enhancer в трей" variant="danger" onClick={windowAction("close", "tray")} />
+            <IconButton data-action-motion="minimize" icon={Minus} label={tr("Свернуть")} onClick={windowAction("minimize", "minimize")} />
+            <IconButton data-action-motion="maximize" icon={Maximize} label={tr("Развернуть или восстановить")} onClick={windowAction("toggleMaximize", "maximize")} />
+            <IconButton data-action-motion="to-tray" icon={X} label={tr("Свернуть RTX Screen Enhancer в трей")} variant="danger" onClick={windowAction("close", "tray")} />
           </div>
         </div>
       </header>
 
       {reopened && <div className="pv-reopen-notice" data-animate={prefs.motion} role="status">
         <BrandMark size={30} />
-        <span>RTX Screen Enhancer уже запущен</span>
+        <span>{tr("RTX Screen Enhancer уже запущен")}</span>
       </div>}
       <main className="pv-main">
-        <h1 className="sr-only">Панель управления RTX Screen Enhancer</h1>
+        <h1 className="sr-only">{tr("Панель управления RTX Screen Enhancer")}</h1>
         <div className="pv-layout">
           <div className="pv-stack">
             <Card aria-labelledby="source-title" className="pv-source-card">
               <div className="pv-section-head">
-                <div className="pv-heading"><Monitor size={20} aria-hidden="true" /><h2 id="source-title">Источник видео</h2></div>
+                <div className="pv-heading"><Monitor size={20} aria-hidden="true" /><h2 id="source-title">{tr("Источник видео")}</h2></div>
                 <div className="pv-source-actions">
                   <TuneDialog ready={desktop && ready && !active && !busy && !loadingSources} source={selection} settings={settings} nrAvailable={nrAvailable} play={play}
                     beforeStart={() => saveQueue.current}
@@ -1306,123 +1323,123 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
                       applyPrefs(accepted);
                       setNotice("");
                     }} />
-                  <IconButton data-action-motion="refresh" icon={RefreshCw} label="Обновить список источников" className="pv-refresh-button" data-refreshing={loadingSources || undefined}
+                  <IconButton data-action-motion="refresh" icon={RefreshCw} label={tr("Обновить список источников")} className="pv-refresh-button" data-refreshing={loadingSources || undefined}
                     disabled={active || busy || loadingSources || !desktop} onClick={() => { play("refresh"); setNotice(""); refreshSources().catch(report); }} />
                 </div>
               </div>
               <div className="pv-stream-mode" data-enabled={settings.streamer}>
                 <span className="pv-stream-icon"><Radio size={17} aria-hidden="true" /></span>
-                <div><strong>Режим стримера</strong><small>Отдельное окно для захвата в OBS</small></div>
-                <Switch data-action-motion="streamer" aria-label="Режим стримера" checked={settings.streamer} disabled={!ready || active || busy || loadingSources}
+                <div><strong>{tr("Режим стримера")}</strong><small>{tr("Отдельное окно для захвата в OBS")}</small></div>
+                <Switch data-action-motion="streamer" aria-label={tr("Режим стримера")} checked={settings.streamer} disabled={!ready || active || busy || loadingSources}
                   onCheckedChange={(value) => streamerMode(value).catch(report)} />
               </div>
-              <label className="sr-only" htmlFor="source">Источник захвата</label>
-              <Select id="source" value={selection ? selected : ""} placeholder={loadingSources ? "Поиск источников…" : availableSources.length ? "Выберите источник" : "Нет доступных источников"}
+              <label className="sr-only" htmlFor="source">{tr("Источник захвата")}</label>
+              <Select id="source" value={selection ? selected : ""} placeholder={loadingSources ? tr("Поиск источников…") : availableSources.length ? tr("Выберите источник") : tr("Нет доступных источников")}
                 onValueChange={selectSource} disabled={active || busy || loadingSources || !availableSources.length}>
-                {[[true, "Экраны"], [false, "Окна"]].map(([screen, label]) => {
+                {[[true, tr("Экраны")], [false, tr("Окна")]].map(([screen, label]) => {
                   const group = availableSources.filter((item) => item.id.screen === screen);
-                  return group.length > 0 && <SelectGroup key={label} label={label}>{group.map((item) => <SelectItem key={sourceKey(item)} value={sourceKey(item)}>{item.label}</SelectItem>)}</SelectGroup>;
+                  return group.length > 0 && <SelectGroup key={label} label={label}>{group.map((item) => <SelectItem key={sourceKey(item)} value={sourceKey(item)}>{sourceLabel(item)}</SelectItem>)}</SelectGroup>;
                 })}
               </Select>
               <div className="pv-source-fields">
-                <Field id="input" label="Входная частота" options={fps} value={settings.multiplier === 9 ? 0 : settings.input} onChange={(v) => setting("input", Number(v))} disabled={!ready || settings.multiplier === 9} />
-                <Field id="height" label="Разрешение обработки" options={heights} value={settings.height} onChange={(v) => setting("height", Number(v))} disabled={!ready} />
+                <Field id="input" label={tr("Входная частота")} options={fps} value={settings.multiplier === 9 ? 0 : settings.input} onChange={(v) => setting("input", Number(v))} disabled={!ready || settings.multiplier === 9} />
+                <Field id="height" label={tr("Разрешение обработки")} options={heights} value={settings.height} onChange={(v) => setting("height", Number(v))} disabled={!ready} />
               </div>
             </Card>
 
             <Card aria-labelledby="effects-title" className="pv-effects">
-              <div className="pv-section-head"><div className="pv-heading"><Layers3 size={20} aria-hidden="true" /><h2 id="effects-title">Эффекты RTX</h2></div></div>
-              <Effect effect="vfg" icon={Film} title="Генерация кадров" description="Video Frame Generation" enabled={vfg}
+              <div className="pv-section-head"><div className="pv-heading"><Layers3 size={20} aria-hidden="true" /><h2 id="effects-title">{tr("Эффекты RTX")}</h2></div></div>
+              <Effect effect="vfg" icon={Film} title={tr("Генерация кадров")} description="Video Frame Generation" enabled={vfg}
                 disabled={!ready} onToggle={(on) => setting("multiplier", on ? lastFactor.current : 1, settingSound("vfg", on))}>
-                <Field id="multiplier" label="Множитель" options={factors} value={vfg ? settings.multiplier : lastFactor.current} onChange={(v) => setting("multiplier", Number(v))} disabled={!ready || !vfg} />
-                <div className="exp-toggle"><span>Быстрый VFG · ниже детализация</span><Switch data-action-motion="quality" aria-label="Быстрый VFG для экрана" checked={!!settings.fastVfg} onCheckedChange={v=>setting("fastVfg",v,"settingsApplied")} disabled={!ready||!vfg}/></div>
-                <Field id="quality" label="Качество генерации" options={qualities} value={settings.quality} onChange={(v) => setting("quality", Number(v))} disabled={!ready || !vfg} />
+                <Field id="multiplier" label={tr("Множитель")} options={factors} value={vfg ? settings.multiplier : lastFactor.current} onChange={(v) => setting("multiplier", Number(v))} disabled={!ready || !vfg} />
+                <div className="exp-toggle"><span>{tr("Быстрый VFG · ниже детализация")}</span><Switch data-action-motion="quality" aria-label={tr("Быстрый VFG для экрана")} checked={!!settings.fastVfg} onCheckedChange={v=>setting("fastVfg",v,"settingsApplied")} disabled={!ready||!vfg}/></div>
+                <Field id="quality" label={tr("Качество генерации")} options={qualities} value={settings.quality} onChange={(v) => setting("quality", Number(v))} disabled={!ready || !vfg} />
               </Effect>
-              <Effect effect="sr" icon={Expand} title="Суперразрешение" description="Video Super Resolution" enabled={settings.sr}
+              <Effect effect="sr" icon={Expand} title={tr("Суперразрешение")} description="Video Super Resolution" enabled={settings.sr}
                 disabled={!ready} onToggle={(value) => setting("sr", value)}>
-                <Field id="scale" label="Масштаб" options={scales} value={settings.scale} onChange={(v) => setting("scale", Number(v))} disabled={!ready || !settings.sr} />
+                <Field id="scale" label={tr("Масштаб")} options={scales} value={settings.scale} onChange={(v) => setting("scale", Number(v))} disabled={!ready || !settings.sr} />
               </Effect>
-              <Effect effect="hdr" icon={Layers3} title="Расширение диапазона" description="RTX Video HDR" enabled={settings.hdr}
+              <Effect effect="hdr" icon={Layers3} title={tr("Расширение диапазона")} description="RTX Video HDR" enabled={settings.hdr}
                 disabled={!ready} onToggle={(value) => setting("hdr", value)}>
                 <HdrPeakField value={settings.peak} onChange={(value, cue) => setting("peak", value, cue)} disabled={!ready || !settings.hdr || busy}
                   active={active} automaticPeak={status.rtxHdrActive ? status.hdrPeakNits : null} report={report} />
                 {status.phase === "running" && <p className="pv-hdr-peak" role="status">
                   {status.rtxHdrActive && status.hdrOutput && status.hdrPeakNits > 0
-                    ? `RTX HDR активен · лимит ${displayNumber(status.hdrPeakNits)} нит`
-                    : settings.hdr ? "RTX HDR ещё не активен." : status.hdrOutput ? "Исходный HDR · RTX HDR выключен." : "RTX HDR выключен."}
+                    ? tr("RTX HDR активен · лимит {0} нит", displayNumber(status.hdrPeakNits))
+                    : settings.hdr ? tr("RTX HDR ещё не активен.") : status.hdrOutput ? tr("Исходный HDR · RTX HDR выключен.") : tr("RTX HDR выключен.")}
                 </p>}
               </Effect>
-              <Effect effect="nr" icon={Sparkles} title="DLSS 5 Neural Rendering" description={nrAvailable ? "Освещение и материалы" : "Требуется NVIDIA runtime DLSS 5 NR"}
+              <Effect effect="nr" icon={Sparkles} title="DLSS 5 Neural Rendering" description={nrAvailable ? tr("Освещение и материалы") : tr("Требуется NVIDIA runtime DLSS 5 NR")}
                 enabled={settings.nr && nrAvailable} disabled={!ready || !nrAvailable}
                 onToggle={(value) => setting("nr", value)}>
                 <NrStyle value={settings.nrStyle} onChange={(value) => setting("nrStyle", value)} disabled={nrDisabled} />
-                <Field id="nr-resolution" label="Разрешение NR" options={nrResolutions} value={settings.nrResolution}
+                <Field id="nr-resolution" label={tr("Разрешение NR")} options={nrResolutions} value={settings.nrResolution}
                   onChange={(v) => setting("nrResolution", Number(v))} disabled={nrDisabled} />
-                <Field id="nr-passes" label="Проходы NR" options={nrPasses} value={settings.nrPasses}
+                <Field id="nr-passes" label={tr("Проходы NR")} options={nrPasses} value={settings.nrPasses}
                   onChange={(v) => setting("nrPasses", Number(v))} disabled={nrDisabled} />
-                <NrLevel id="nr-tone" label="Локальный тон NR" value={settings.nrTone}
+                <NrLevel id="nr-tone" label={tr("Локальный тон NR")} value={settings.nrTone}
                   onCommit={(v) => setting("nrTone", v, "nrTone")} disabled={nrDisabled} />
-                <NrLevel id="nr-structure" label="Структура NR" value={settings.nrStructure}
+                <NrLevel id="nr-structure" label={tr("Структура NR")} value={settings.nrStructure}
                   onCommit={(v) => setting("nrStructure", v, "nrStructure")} disabled={nrDisabled || !settings.nrDetail} />
-                <NrLevel id="nr-skin" label="Кожа NR" value={settings.nrSkin}
+                <NrLevel id="nr-skin" label={tr("Кожа NR")} value={settings.nrSkin}
                   onCommit={(v) => setting("nrSkin", v, "nrSkin")} disabled={nrDisabled || !settings.nrDetail} />
                 <label className="pv-nr-details">
                   <input data-action-motion="nr-mask" type="checkbox" checked={settings.nrAutoMask} disabled={nrDisabled || !settings.nrDetail}
                     onChange={(event) => setting("nrAutoMask", event.target.checked)} />
-                  Автоматическая маска
+                  {tr("Автоматическая маска")}
                 </label>
                 <label className="pv-nr-details">
                   <input data-action-motion="nr-ui" type="checkbox" checked={settings.nrUiCorrection} disabled={nrDisabled}
                     onChange={(event) => setting("nrUiCorrection", event.target.checked)} />
-                  Коррекция элементов интерфейса
+                  {tr("Коррекция элементов интерфейса")}
                 </label>
                 <label className="pv-nr-details">
                   <input data-action-motion="nr-detail" type="checkbox" checked={settings.nrDetail} disabled={nrDisabled}
                     onChange={(event) => setting("nrDetail", event.target.checked)} />
-                  Улучшать лица и текстуры тела
+                  {tr("Улучшать лица и текстуры тела")}
                 </label>
                 {(status.nrLoading || status.nrError) && <p className="pv-nr-status" role="status">
-                  {status.nrError || "DLSS 5 готовит модель. Обработка видео продолжается."}
+                  {localize(status.nrError) || tr("DLSS 5 готовит модель. Обработка видео продолжается.")}
                 </p>}
               </Effect>
             </Card>
           </div>
 
-          <aside className="pv-stack" aria-label="Управление и диагностика">
+          <aside className="pv-stack" aria-label={tr("Управление и диагностика")}>
             <Card className="pv-session" aria-labelledby="session-title">
               <div className="pv-session-hero" data-glass data-phase={status.phase}>
                 <span className="pv-glass-tiles" aria-hidden="true"><i/><i/></span>
                 <div className="pv-session-header">
-                  <h2 id="session-title">Текущий сеанс</h2>
+                  <h2 id="session-title">{tr("Текущий сеанс")}</h2>
                   {!embedded && <div className="pv-session-phase"><StatusChip status={status} /></div>}
                 </div>
                 <div className="pv-target">
                   <div className="pv-target-ring" style={{ "--fps-progress": `${progress}%` }}>
-                    <strong>{output || (settings.multiplier > 1 ? `${settings.multiplier}×` : settings.multiplier === 0 ? "Авто" : "—")}</strong>
+                    <strong>{output || (settings.multiplier > 1 ? `${settings.multiplier}×` : settings.multiplier === 0 ? tr("Авто") : "—")}</strong>
                     {output && <small>FPS</small>}
                   </div>
                   <div className="pv-target-detail">
-                    <span>{output ? "Цель вывода" : vfg ? "Генерация кадров" : "Генерация кадров выключена"}</span>
-                    {target60 ? <small>По смене кадров</small> : output > 0 && <small>{currentInput} FPS <ArrowRight aria-hidden="true" size={13} /> {currentFactor}×</small>}
-                    {hasPresentFps && <small>{displayNumber(status.presentFps)} FPS сейчас</small>}
+                    <span>{output ? tr("Цель вывода") : vfg ? tr("Генерация кадров") : tr("Генерация кадров выключена")}</span>
+                    {target60 ? <small>{tr("По смене кадров")}</small> : output > 0 && <small>{currentInput} FPS <ArrowRight aria-hidden="true" size={13} /> {currentFactor}×</small>}
+                    {hasPresentFps && <small>{displayNumber(status.presentFps)} {tr("FPS сейчас")}</small>}
                   </div>
                 </div>
-                <p className="pv-current-source" data-tooltip={selection?.label}><Monitor size={14} aria-hidden="true" /><span>{selection?.label || "Источник не выбран"}</span></p>
-                {active && currentFactor > 1 && <p className="pv-cadence">Новых кадров · {displayNumber(status.captureFps)} FPS · Повторов · {status.duplicates ?? 0}</p>}
-                {status.autoInput && active && !target60 && <p className="pv-cadence">{status.cadenceLocked ? `Авто определило ${status.input} FPS` : status.cadenceError ? "Авто-FPS недоступен · выберите FPS вручную" : "Определяю частоту источника…"}</p>}
+                <p className="pv-current-source" data-tooltip={sourceLabel(selection)}><Monitor size={14} aria-hidden="true" /><span>{sourceLabel(selection) || tr("Источник не выбран")}</span></p>
+                {active && currentFactor > 1 && <p className="pv-cadence">{tr("Новых кадров ·")} {displayNumber(status.captureFps)} {tr("FPS · Повторов ·")} {status.duplicates ?? 0}</p>}
+                {status.autoInput && active && !target60 && <p className="pv-cadence">{status.cadenceLocked ? tr("Авто определило {0} FPS", status.input) : status.cadenceError ? tr("Авто-FPS недоступен · выберите FPS вручную") : tr("Определяю частоту источника…")}</p>}
               </div>
               <div className="pv-session-actions">
                 <p className="pv-source-status" data-error={Boolean(notice) || status.phase === "error"} role="status">
-                  {notice || (waitingForSource(status) ? "Переключитесь в выбранное окно для вывода RTX." : status.phase === "idle" && selection ? "Готово к запуску." : status.message)}
+                  {localize(notice) || (waitingForSource(status) ? tr("Переключитесь в выбранное окно для вывода RTX.") : status.phase === "idle" && selection ? tr("Готово к запуску.") : localize(status.message))}
                 </p>
                 <Button data-action-motion={active ? "stop" : settings.streamer ? "stream" : "start"} variant="default" size="launch" type="button" onClick={toggle} disabled={!ready || (!active && (!selection || loadingSources)) || busy}>
-                  {active ? <Square size={17} /> : <Play size={17} />}{active ? (status.streamer ? "Остановить вывод" : "Остановить RTX") : busy ? "Подождите…" : settings.streamer ? "Открыть окно для OBS" : "Включить RTX"}
+                  {active ? <Square size={17} /> : <Play size={17} />}{active ? (status.streamer ? tr("Остановить вывод") : tr("Остановить RTX")) : busy ? tr("Подождите…") : settings.streamer ? tr("Открыть окно для OBS") : tr("Включить RTX")}
                 </Button>
                 {!embedded && <ExportStudio settings={settings} nrAvailable={nrAvailable} active={active||busy} ready={ready}/>}
                 <div className="pv-hotkey">
                   <Keyboard size={17} aria-hidden="true" />
-                  <Button variant="ghost" type="button" className="pv-key-button" data-action-motion="hotkey" onClick={() => { play("hotkey"); setEditingHotkey(true); }} onBlur={() => { if (editingHotkey && !writingHotkey.current) play("hotkeyCancel"); setEditingHotkey(false); }} onKeyDown={captureHotkey} disabled={!ready || active || busy} aria-label="Изменить горячую клавишу">
-                    {editingHotkey ? "Нажмите сочетание…" : hotkey.map((key, index) => <kbd key={index}>{key}</kbd>)}
+                  <Button variant="ghost" type="button" className="pv-key-button" data-action-motion="hotkey" onClick={() => { play("hotkey"); setEditingHotkey(true); }} onBlur={() => { if (editingHotkey && !writingHotkey.current) play("hotkeyCancel"); setEditingHotkey(false); }} onKeyDown={captureHotkey} disabled={!ready || active || busy} aria-label={tr("Изменить горячую клавишу")}>
+                    {editingHotkey ? tr("Нажмите сочетание…") : hotkey.map((key, index) => <kbd key={index}>{key}</kbd>)}
                   </Button>
                 </div>
               </div>
@@ -1430,24 +1447,24 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
 
             <Card aria-labelledby="metrics-title" className="pv-diagnostics">
               <div className="pv-section-head">
-                <div className="pv-heading"><ChartNoAxesCombined size={20} aria-hidden="true" /><h2 id="metrics-title">Телеметрия</h2></div>
-                <Switch data-action-motion="metrics" aria-label="Показывать телеметрию" checked={prefs.metrics} disabled={!ready} onCheckedChange={(metrics) => changePrefs({ metrics }, settingSound("metrics", metrics))} />
+                <div className="pv-heading"><ChartNoAxesCombined size={20} aria-hidden="true" /><h2 id="metrics-title">{tr("Телеметрия")}</h2></div>
+                <Switch data-action-motion="metrics" aria-label={tr("Показывать телеметрию")} checked={prefs.metrics} disabled={!ready} onCheckedChange={(metrics) => changePrefs({ metrics }, settingSound("metrics", metrics))} />
               </div>
               {prefs.metrics && <>
                 <dl className="pv-metrics">
-                  <Metric icon={ScanLine} label={currentFactor > 1 ? "Новые кадры" : "Захват"} value={displayNumber(status.captureFps)} unit="FPS" />
-                  <Metric icon={Activity} label="Вывод" value={displayNumber(status.presentFps)} unit="FPS" />
-                  <Metric icon={Clock3} label="До Present" value={displayNumber(status.latencyMs)} unit="мс" />
+                  <Metric icon={ScanLine} label={currentFactor > 1 ? tr("Новые кадры") : tr("Захват")} value={displayNumber(status.captureFps)} unit="FPS" />
+                  <Metric icon={Activity} label={tr("Вывод")} value={displayNumber(status.presentFps)} unit="FPS" />
+                  <Metric icon={Clock3} label={tr("До Present")} value={displayNumber(status.latencyMs)} unit={tr("мс")} />
                 </dl>
                 <dl className="pv-facts">
-                  <div><dt>Дисплей</dt><dd>{status.hz ? `${displayNumber(status.hz)} Гц` : "—"}</dd></div>
-                  <div><dt>Обработка</dt><dd>{status.width ? `${status.width} × ${status.height}${status.hdrOutput ? " · HDR" : ""}` : "—"}</dd></div>
-                  {status.nrWidth > 0 && <div><dt>DLSS 5 NR</dt><dd>{status.nrWidth} × {status.nrHeight} · {displayNumber(status.nrMs)} мс</dd></div>}
-                  <div><dt>Сбросы задержки / пропуски</dt><dd>{status.width ? `${status.resets} / ${status.drops}` : "—"}</dd></div>
+                  <div><dt>{tr("Дисплей")}</dt><dd>{status.hz ? tr("{0} Гц", displayNumber(status.hz)) : "—"}</dd></div>
+                  <div><dt>{tr("Обработка")}</dt><dd>{status.width ? `${status.width} × ${status.height}${status.hdrOutput ? " · HDR" : ""}` : "—"}</dd></div>
+                  {status.nrWidth > 0 && <div><dt>DLSS 5 NR</dt><dd>{status.nrWidth} × {status.nrHeight} · {displayNumber(status.nrMs)} {tr("мс")}</dd></div>}
+                  <div><dt>{tr("Сбросы задержки / пропуски")}</dt><dd>{status.width ? `${status.resets} / ${status.drops}` : "—"}</dd></div>
                 </dl>
               </>}
               <Button variant="glass" type="button" className="w-full" data-action-motion="journal" disabled={!status.logAvailable} onClick={() => invoke("open_log").then(() => play("journal")).catch(report)}>
-                <FileText size={15} />Открыть журнал
+                <FileText size={15} />{tr("Открыть журнал")}
               </Button>
             </Card>
             <footer className="pv-footer">v{version}</footer>
@@ -1619,15 +1636,15 @@ function CompactApp() {
   }
   const nrDisabled = disabled || !nrAvailable || !settings.nr;
   const effects = [
-    ["vfg", "VFG", "Генерация кадров", settings.multiplier !== 1],
-    ["sr", "RTX SR", "Суперразрешение", settings.sr],
-    ["hdr", "RTX HDR", "Расширение диапазона", settings.hdr],
+    ["vfg", "VFG", tr("Генерация кадров"), settings.multiplier !== 1],
+    ["sr", "RTX SR", tr("Суперразрешение"), settings.sr],
+    ["hdr", "RTX HDR", tr("Расширение диапазона"), settings.hdr],
     ["nr", "DLSS 5", "DLSS 5 Neural Rendering", settings.nr && nrAvailable],
   ];
   const hdrWaiting = status.phase === "running" && settings.hdr && !status.hdrOutput;
   const failure = status.phase === "error" ? status.message : "";
-  const message = notice || (waitingForSource(status) ? "Перейдите в выбранное окно для вывода RTX." : "") || (status.bypassed ? status.message : "") || status.nrError
-    || (hdrWaiting ? status.message : "") || (status.nrLoading ? "Загрузка модели DLSS 5…" : "");
+  const message = notice || (waitingForSource(status) ? tr("Перейдите в выбранное окно для вывода RTX.") : "") || (status.bypassed ? status.message : "") || status.nrError
+    || (hdrWaiting ? status.message : "") || (status.nrLoading ? tr("Загрузка модели DLSS 5…") : "");
 
   return (
     <div className={expanded ? "pv-compact pv-compact-expanded" : "pv-compact"}>
@@ -1638,43 +1655,43 @@ function CompactApp() {
           <h1>RTX Screen <span>Enhancer</span></h1>
         </div>
         <StatusChip status={status} />
-        <IconButton data-action-motion={expanded ? "fold" : "expand"} label={expanded ? "Свернуть настройки" : "Все настройки"} icon={Settings2}
+        <IconButton data-action-motion={expanded ? "fold" : "expand"} label={expanded ? tr("Свернуть настройки") : tr("Все настройки")} icon={Settings2}
           aria-expanded={expanded} onClick={toggleDetails} disabled={!ready || pending} />
-        <IconButton data-action-motion="full" label="Открыть основное окно" icon={PanelTop} onClick={() => invoke("show_full_settings").catch((error) => panelError(setNotice, error))} />
-        <IconButton data-action-motion="hide" label="Свернуть в трей" icon={Minus} onClick={() => invoke("hide_compact").catch((error) => panelError(setNotice, error))} />
+        <IconButton data-action-motion="full" label={tr("Открыть основное окно")} icon={PanelTop} onClick={() => invoke("show_full_settings").catch((error) => panelError(setNotice, error))} />
+        <IconButton data-action-motion="hide" label={tr("Свернуть в трей")} icon={Minus} onClick={() => invoke("hide_compact").catch((error) => panelError(setNotice, error))} />
       </header>
 
-      {expanded && ready ? <>{notice && <p className="pv-compact-notice" role="status">{notice}</p>}<App compactStatus={status} initialPrefs={prefs} initialNrAvailable={nrAvailable} onEmbeddedPrefs={setPrefs} /></> : <>
-      {failure ? <p className="pv-panel-failure" role="alert">{failure}</p> :
+      {expanded && ready ? <>{notice && <p className="pv-compact-notice" role="status">{localize(notice)}</p>}<App compactStatus={status} initialPrefs={prefs} initialNrAvailable={nrAvailable} onEmbeddedPrefs={setPrefs} /></> : <>
+      {failure ? <p className="pv-panel-failure" role="alert">{localize(failure)}</p> :
       <dl className="pv-metrics pv-compact-metrics">
-        <Metric label={status.factor > 1 ? "Новые кадры" : "Захват"} value={displayNumber(status.captureFps)} unit="FPS" icon={ScanLine} />
-        <Metric label="Вывод" value={displayNumber(status.presentFps)} unit="FPS" icon={Activity} />
-        <Metric label="Задержка" value={displayNumber(status.latencyMs)} unit="мс" icon={Clock3} />
+        <Metric label={status.factor > 1 ? tr("Новые кадры") : tr("Захват")} value={displayNumber(status.captureFps)} unit="FPS" icon={ScanLine} />
+        <Metric label={tr("Вывод")} value={displayNumber(status.presentFps)} unit="FPS" icon={Activity} />
+        <Metric label={tr("Задержка")} value={displayNumber(status.latencyMs)} unit={tr("мс")} icon={Clock3} />
       </dl>}
 
-      <section className="pv-compact-effects" aria-label="Быстрые переключатели">
+      <section className="pv-compact-effects" aria-label={tr("Быстрые переключатели")}>
         {effects.map(([key, label, name, checked]) => (
-          <div className="pv-compact-effect" data-enabled={checked} key={key} data-tooltip={key === "nr" && !nrAvailable ? "Требуется NVIDIA runtime DLSS 5 NR" : undefined}>
+          <div className="pv-compact-effect" data-enabled={checked} key={key} data-tooltip={key === "nr" && !nrAvailable ? tr("Требуется NVIDIA runtime DLSS 5 NR") : undefined}>
             <span>{label}</span><Switch data-effect-motion={key} aria-label={name} checked={checked} disabled={disabled || (key === "nr" && !nrAvailable)} onCheckedChange={(value) => edit(key, value)} />
           </div>
         ))}
       </section>
 
-      <section className="pv-compact-fields" aria-label="Быстрые настройки">
-        <Field id="quick-height" label="Обработка RTX" options={heights} value={settings.height} onChange={(v) => edit("height", Number(v))} disabled={disabled} />
-        <Field id="quick-nr-resolution" label="Разрешение DLSS 5" options={nrResolutions} value={settings.nrResolution} onChange={(v) => edit("nrResolution", Number(v))} disabled={nrDisabled} />
-        <Field id="quick-nr-style" label="Стиль NR" options={nrStyles} value={settings.nrStyle} onChange={(v) => edit("nrStyle", Number(v))} disabled={nrDisabled} />
+      <section className="pv-compact-fields" aria-label={tr("Быстрые настройки")}>
+        <Field id="quick-height" label={tr("Обработка RTX")} options={heights} value={settings.height} onChange={(v) => edit("height", Number(v))} disabled={disabled} />
+        <Field id="quick-nr-resolution" label={tr("Разрешение DLSS 5")} options={nrResolutions} value={settings.nrResolution} onChange={(v) => edit("nrResolution", Number(v))} disabled={nrDisabled} />
+        <Field id="quick-nr-style" label={tr("Стиль NR")} options={nrStyles} value={settings.nrStyle} onChange={(v) => edit("nrStyle", Number(v))} disabled={nrDisabled} />
         <label className="pv-compact-detail">
           <input data-action-motion="quick-detail" type="checkbox" checked={settings.nrDetail} disabled={nrDisabled} onChange={(event) => edit("nrDetail", event.target.checked)} />
-          Лица и текстуры
+          {tr("Лица и текстуры")}
         </label>
       </section>
 
       <footer className="pv-compact-footer">
-        <span data-tooltip={message || undefined} role={message ? "status" : undefined}>{message || (status.nrMs ? `DLSS 5 · ${displayNumber(status.nrMs)} мс` : formatHotkey(prefs.hotkey).join(" + "))}</span>
+        <span data-tooltip={localize(message) || undefined} role={message ? "status" : undefined}>{localize(message) || (status.nrMs ? tr("DLSS 5 · {0} мс", displayNumber(status.nrMs)) : formatHotkey(prefs.hotkey).join(" + "))}</span>
         <Button data-action-motion={active ? "quick-stop" : "quick-start"} variant={active ? "glass" : "default"} type="button" disabled={disabled} onClick={changeCapture}>
           {active ? <Square size={13} /> : <Play size={13} />}
-          {status.phase === "stopping" ? "Остановка…" : active ? "Стоп" : "Запуск RTX"}
+          {status.phase === "stopping" ? tr("Остановка…") : active ? tr("Стоп") : tr("Запуск RTX")}
         </Button>
       </footer>
       </>}
@@ -1806,25 +1823,25 @@ function TrayApp() {
   }
 
   const effects = [
-    ["vfg", "VFG", "Генерация кадров", prefs.settings.multiplier !== 1, Layers3],
-    ["sr", "RTX SR", "Суперразрешение", prefs.settings.sr, Expand],
-    ["hdr", "RTX HDR", "Динамический диапазон", prefs.settings.hdr, Sun],
-    ["nr", "DLSS 5", nrAvailable ? "Neural Rendering" : "Требуется NVIDIA runtime", prefs.settings.nr && nrAvailable, Sparkles],
+    ["vfg", "VFG", tr("Генерация кадров"), prefs.settings.multiplier !== 1, Layers3],
+    ["sr", "RTX SR", tr("Суперразрешение"), prefs.settings.sr, Expand],
+    ["hdr", "RTX HDR", tr("Динамический диапазон"), prefs.settings.hdr, Sun],
+    ["nr", "DLSS 5", nrAvailable ? "Neural Rendering" : tr("Требуется NVIDIA runtime"), prefs.settings.nr && nrAvailable, Sparkles],
   ];
   return (
-    <main className="pv-tray" aria-label="Меню системного трея">
+    <main className="pv-tray" aria-label={tr("Меню системного трея")}>
       <header className="pv-tray-head">
         <BrandMark size={34} />
         <div className="pv-tray-identity"><h1>RTX Screen<br/>Enhancer</h1><span>{statusLabel(status)}</span></div>
         <Button data-action-motion={active ? "tray-stop" : "tray-start"} variant="default" type="button" onClick={() => action(active ? "stop" : "start")} disabled={!ready || busy || status.phase === "stopping"}>
-          {active ? <Square size={13} /> : <Play size={13} />}{active ? "Стоп" : "Запуск"}
+          {active ? <Square size={13} /> : <Play size={13} />}{active ? tr("Стоп") : tr("Запуск")}
         </Button>
-        <IconButton data-action-motion="tray-close" label="Закрыть меню трея" icon={X} onClick={() => action("hide")} />
+        <IconButton data-action-motion="tray-close" label={tr("Закрыть меню трея")} icon={X} onClick={() => action("hide")} />
       </header>
       {(notice || startupError || status.phase === "error") && <p className="pv-panel-failure" role="alert">
-        {notice || startupError || status.message}
+        {localize(notice || startupError || status.message)}
       </p>}
-      <section className="pv-tray-effects" aria-label="Эффекты">
+      <section className="pv-tray-effects" aria-label={tr("Эффекты")}>
         {effects.map(([key, label, title, checked, Icon]) => (
           <div className="pv-tray-effect" key={key} data-enabled={checked}>
             <Icon size={17} aria-hidden="true" /><span>{label}<small>{title}</small></span>
@@ -1832,11 +1849,11 @@ function TrayApp() {
           </div>
         ))}
       </section>
-      <nav className="pv-tray-actions" aria-label="Окна">
-        <button data-action-motion="tray-mini" data-glass className="pv-tray-primary" type="button" disabled={busy} onClick={() => action("compact")}><Scan size={16} aria-hidden="true" />Компактная панель<ArrowRight size={15} aria-hidden="true" /></button>
-        <button data-action-motion="tray-settings" data-glass type="button" disabled={busy} onClick={() => action("settings")}><Settings2 size={16} aria-hidden="true" />Все настройки<ArrowRight size={15} aria-hidden="true" /></button>
-        <button data-action-motion="tray-main" data-glass className="pv-tray-main" type="button" disabled={busy} onClick={() => action("main")}><PanelTop size={16} aria-hidden="true" />Основное окно<ArrowRight size={15} aria-hidden="true" /></button>
-        <button data-action-motion="tray-exit" data-glass className="pv-tray-exit" type="button" disabled={busy} onClick={() => action("quit")}><X size={16} aria-hidden="true" />Выход</button>
+      <nav className="pv-tray-actions" aria-label={tr("Окна")}>
+        <button data-action-motion="tray-mini" data-glass className="pv-tray-primary" type="button" disabled={busy} onClick={() => action("compact")}><Scan size={16} aria-hidden="true" />{tr("Компактная панель")}<ArrowRight size={15} aria-hidden="true" /></button>
+        <button data-action-motion="tray-settings" data-glass type="button" disabled={busy} onClick={() => action("settings")}><Settings2 size={16} aria-hidden="true" />{tr("Все настройки")}<ArrowRight size={15} aria-hidden="true" /></button>
+        <button data-action-motion="tray-main" data-glass className="pv-tray-main" type="button" disabled={busy} onClick={() => action("main")}><PanelTop size={16} aria-hidden="true" />{tr("Основное окно")}<ArrowRight size={15} aria-hidden="true" /></button>
+        <button data-action-motion="tray-exit" data-glass className="pv-tray-exit" type="button" disabled={busy} onClick={() => action("quit")}><X size={16} aria-hidden="true" />{tr("Выход")}</button>
       </nav>
     </main>
   );

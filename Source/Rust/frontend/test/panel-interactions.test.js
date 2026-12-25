@@ -128,9 +128,21 @@ test("Boosty opens the creator page through the dedicated native command", async
   const ui = await mount(t, "main");
   const support = ui.byName("boosty");
   assert.match(support.getAttribute("aria-label"), /Shalfey-Predskazatel/);
+  const logo = support.querySelector("img.pv-boosty-logo");
+  assert.equal(logo.getAttribute("src"), "./boosty.svg");
+  assert.equal(logo.getAttribute("alt"), "");
+  assert.equal(logo.draggable, false);
   assert.ok(controlSlot(support));
   await ui.run(() => support.click());
   assert.equal(ui.commands("open_boosty").length, 1);
+});
+
+test("Boosty follows monochrome contrast when the theme changes", async (t) => {
+  const ui = await mount(t, "main", { prefs: { theme: "dark", classicPalette: false } });
+  const logo = () => ui.byName("boosty").querySelector(".pv-boosty-logo").getAttribute("src");
+  assert.equal(logo(), "./boosty-white.svg");
+  await ui.run(() => ui.byName("theme-cycle").click());
+  assert.equal(logo(), "./boosty-dark.svg");
 });
 
 test("adaptive 60 shows the target and actual input independently", async (t) => {
@@ -558,4 +570,63 @@ test("user template is saved and selected by default",async t=>{
  const store=JSON.parse(window.localStorage.getItem("panevanta.presets.v1"));
  assert.equal(store.items[0].name,"Мой шаблон");
  assert.equal(store.defaults.video,store.items[0].id);
+});
+
+test("English translates the main panel and settings, with no change to the selected window", async t => {
+  const ui = await mount(t, "main", {
+    prefs: { language: "en" },
+    export_status: () => ({ busy: false, status: null }),
+    export_adapter: () => "NVIDIA GeForce RTX",
+  });
+  assert.equal(document.documentElement.lang, "en");
+  assert.match(document.body.textContent, /Video source/);
+  assert.match(document.body.textContent, /Current session/);
+  assert.match(document.body.textContent, /Export photos and videos/);
+  assert.match(ui.one(".pv-current-source").textContent, /Видео/);
+  assert.match(ui.byName("boosty").getAttribute("aria-label"), /Support Shalfey/);
+  await ui.run(() => ui.byName("settings").click());
+  const dialog = ui.one('[role="dialog"][data-mode="settings"]');
+  assert.match(dialog.textContent, /Interface settings/);
+  assert.equal(dialog.querySelector("#language, .pv-language"), null);
+  await ui.run(() => ui.byName("close-settings").click());
+  const toggle = ui.byName("language-cycle");
+  assert.ok(controlSlot(toggle));
+  assert.equal(toggle.textContent, "RU");
+  await ui.run(() => toggle.click());
+  assert.equal(document.documentElement.lang, "ru");
+  assert.equal(toggle.textContent, "EN");
+  assert.deepEqual(ui.commands("update_preferences").at(-1), { language:"ru" });
+  assert.match(document.body.textContent, /Источник видео/);
+  await ui.run(() => toggle.click());
+  assert.equal(document.documentElement.lang, "en");
+  assert.equal(toggle.textContent, "RU");
+  assert.deepEqual(ui.commands("update_preferences").at(-1), { language:"en" });
+  assert.match(document.body.textContent, /Video source/);
+  assert.equal(ui.commands("toggle").length, 0);
+});
+
+for (const label of ["compact","tray"]) test(label+" follows language changes without restarting capture", async t => {
+  const ui = await mount(t,label,{prefs:{language:"ru"}});
+  const settings = structuredClone(ui.prefs.settings);
+  await ui.run(() => ui.emit("panevanta-preferences",{...ui.prefs, language:"en"}));
+  assert.equal(document.documentElement.lang, "en");
+  const button = ui.byName(label === "tray" ? "tray-start" : "quick-start");
+  assert.match(button.textContent,/Start/);
+  assert.deepEqual(ui.prefs.settings,settings);
+  assert.equal(ui.commands("toggle").length,0);
+});
+
+test("English export translates native progress without altering the filename", async t => {
+  const ui = await mount(t, "main", {
+    prefs: { language: "en" },
+    export_status: () => ({busy:true,status:{file:"Пример.mkv",index:1,count:2,stage:"Обработка",frames:240,total:1000,speed:30}}),
+    export_adapter: () => "NVIDIA GeForce RTX",
+  });
+  await ui.run(() => ui.byName("export").click());
+  const modal = ui.one('[role="dialog"][data-mode="export"]');
+  assert.match(modal.textContent,/Пример\.mkv/);
+  assert.match(modal.textContent,/Processing/);
+  assert.match(modal.textContent,/240 frames/);
+  assert.match(modal.textContent,/Cancel export/);
+  assert.doesNotMatch(modal.textContent,/Обработка|Вся очередь|Осталось|кадров/);
 });

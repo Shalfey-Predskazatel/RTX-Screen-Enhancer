@@ -1,3 +1,4 @@
+import { tr } from "../../lib/i18n.js";
 import React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
@@ -13,7 +14,7 @@ export function DialogContent({ title, description, children, mode = "settings" 
       <DialogPrimitive.Content className="pv-dialog" data-mode={mode} data-glass>
         <div className="pv-dialog-head">
           <div><DialogPrimitive.Title>{title}</DialogPrimitive.Title><DialogPrimitive.Description>{description}</DialogPrimitive.Description></div>
-          <DialogPrimitive.Close asChild><Button data-action-motion={`close-${mode}`} size="icon" variant="ghost" aria-label={mode==="export"?"Закрыть экспорт":"Закрыть настройки"} data-tooltip={mode==="export"?"Закрыть экспорт":"Закрыть настройки"}><X size={18} /></Button></DialogPrimitive.Close>
+          <DialogPrimitive.Close asChild><Button data-action-motion={`close-${mode}`} size="icon" variant="ghost" aria-label={mode==="export"?tr("Закрыть экспорт"):tr("Закрыть настройки")} data-tooltip={mode==="export"?tr("Закрыть экспорт"):tr("Закрыть настройки")}><X size={18} /></Button></DialogPrimitive.Close>
         </div>
         {children}
       </DialogPrimitive.Content>

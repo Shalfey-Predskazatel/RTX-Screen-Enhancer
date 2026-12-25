@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 const seconds = (value) => value * 1000;
 // Keep the selectable and reusable rates in sync with the native cadence detector.
 export const inputRates = Object.freeze([24, 25, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180]);
@@ -49,19 +50,19 @@ function confirmedAutoInput(status) {
 
 function ready(status, settings) {
   if (status.phase === "idle" || status.phase === "stopping") {
-    throw Error("Захват остановлен. Повторите автоподбор.");
+    throw Error(tr("Захват остановлен. Повторите автоподбор."));
   }
   if (settings.input === 0 && status.cadenceError) throw Error(cadenceUnavailable);
   if (status.phase !== "running") return false;
   // Changing resolution cannot enable HDR in Windows or install a missing NR runtime.
   if (settings.hdr && (status.waitingForHdr || status.displayHdr === false)) {
-    throw Error("Включите HDR в Windows для экрана вывода или отключите RTX HDR в автоподборе.");
+    throw Error(tr("Включите HDR в Windows для экрана вывода или отключите RTX HDR в автоподборе."));
   }
   if (settings.hdr && (!status.hdrOutput || !status.rtxHdrActive
       || !Number.isFinite(status.hdrPeakNits) || status.hdrPeakNits <= 0)) {
-    throw Error("RTX HDR не работает в выбранном окне. Проверьте режим вывода или отключите HDR в автоподборе.");
+    throw Error(tr("RTX HDR не работает в выбранном окне. Проверьте режим вывода или отключите HDR в автоподборе."));
   }
-  if (status.bypassed) throw Error(status.message || "Обработка приостановлена. Проверьте выбранные эффекты.");
+  if (status.bypassed) throw Error(status.message || tr("Обработка приостановлена. Проверьте выбранные эффекты."));
   if (settings.nr && status.nrLoading === false && status.nrHeight === 0) throw Error(nrUnavailable);
   // Provisional 30 FPS and stale frames from a previous profile cannot count.
   if (settings.input === 0) {
@@ -101,11 +102,11 @@ function profiles(base, factor) {
     return { label, settings };
   }
   return [
-    { label: "Текущие параметры", settings: { ...base, multiplier } },
-    candidate("Качество", 1080, 2, 720),
-    candidate("Баланс", 1080, 1, 480, 1),
-    candidate("Производительность", 900, 1, 480, 1, 1.25),
-    candidate("Минимальная нагрузка", 720, 0, 480, 1, 1.25),
+    { label: tr("Текущие параметры"), settings: { ...base, multiplier } },
+    candidate(tr("Качество"), 1080, 2, 720),
+    candidate(tr("Баланс"), 1080, 1, 480, 1),
+    candidate(tr("Производительность"), 900, 1, 480, 1, 1.25),
+    candidate(tr("Минимальная нагрузка"), 720, 0, 480, 1, 1.25),
   ];
 }
 
@@ -134,7 +135,7 @@ async function measure(invoke, signal, profile, lockedInput) {
   const status = await poll(invoke, signal, seconds(settings.input === 0 ? 28 : 23), (s) => failed(s) || usable(s));
   if (!status && awaitingRate) throw Error(cadenceUnavailable);
   if (!status || failed(status)) {
-    return { ...profile, error: status?.nrError || status?.message || "Кадры не поступают. Проверьте, что окно открыто и видео или игра продолжаются." };
+    return { ...profile, error: status?.nrError || status?.message || tr("Кадры не поступают. Проверьте, что окно открыто и видео или игра продолжаются.") };
   }
   const samples = [];
   // Allow a short recovery, but never combine measurements from either side of a gap.
@@ -152,7 +153,7 @@ async function measure(invoke, signal, profile, lockedInput) {
   const output = samples.map((sample) => sample.presentFps);
   if (output.length < 6) {
     if (awaitingRate) throw Error(cadenceUnavailable);
-    return { ...profile, error: "Слишком мало кадров для замера. Держите исходное окно открытым и запустите движущуюся сцену." };
+    return { ...profile, error: tr("Слишком мало кадров для замера. Держите исходное окно открытым и запустите движущуюся сцену.") };
   }
   const last = samples.at(-1);
   return {
@@ -185,7 +186,7 @@ export async function tuneWindow({ invoke, source, settings, goal, effects, sign
     const previous = await readStatus(invoke, signal);
     if (!settled(previous)) {
       await invoke("stop");
-      if (!await poll(invoke, signal, seconds(10), settled)) throw Error("Предыдущий тест ещё завершает работу.");
+      if (!await poll(invoke, signal, seconds(10), settled)) throw Error(tr("Предыдущий тест ещё завершает работу."));
     }
     check(signal);
     progress(profile.label, results.length + 1);
@@ -210,7 +211,7 @@ export async function tuneWindow({ invoke, source, settings, goal, effects, sign
     if (effects.vfg && factor < 6 && near.length && !results.some(qualifies)) {
       const closest = near.sort((a, b) => b.fps - a.fps)[0];
       const nextFactor = Math.min(6, Math.max(factor + 1, Math.ceil(closest.settings.multiplier * goal / closest.fps)));
-      await tryProfile({ label: `Повышенный множитель ${nextFactor}×`, settings: { ...closest.settings, multiplier: nextFactor } });
+      await tryProfile({ label: tr("Повышенный множитель {0}×", nextFactor), settings: { ...closest.settings, multiplier: nextFactor } });
     }
   } finally {
     if (started) await invoke("end_tuning");

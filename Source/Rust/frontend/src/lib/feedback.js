@@ -20,7 +20,7 @@ export const controlNames = [
   "export-fps","export-format","export-height","export-preset","export-quality","export-container",
   "export-fx-quality","export-fx-peak","export-fx-nrStyle","export-fx-nrResolution","export-fx-nrPasses",
   "export-sr","export-hdr","export-nr","export-nrDetail","export-nrAutoMask","export-nrUiCorrection",
-  "file-nrTone","file-nrStructure","file-nrSkin","palette","boosty",
+  "file-nrTone","file-nrStructure","file-nrSkin","palette","boosty","language-cycle",
 ];
 const slots = new Map(controlNames.map((key, i) => [key, i + 1]));
 export function slot(name) { return slots.get(name) || 0; }
@@ -74,7 +74,7 @@ export function hoverMotion(id) {
   } else if (name?.startsWith("style-")) {
     move = name === "style-b" ? { translate: "0 -1px", scale: "1.12" }
       : { rotate: name === "style-a" ? "-8deg" : "8deg", scale: "1.13" };
-  } else if (["theme-cycle", "refresh", "motion", "settings", "expand", "fold"].includes(name)) {
+  } else if (["theme-cycle", "language-cycle", "refresh", "motion", "settings", "expand", "fold"].includes(name)) {
     move = { rotate: (name === "refresh" ? 38 : name === "fold" ? -20 : 16) + "deg" };
   } else if (["start", "quick-start", "stream", "tray-start", "tray-mini", "tray-settings", "tray-main"].includes(name)) {
     move = { translate: "2px 0" };

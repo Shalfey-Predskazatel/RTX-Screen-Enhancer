@@ -45,6 +45,14 @@ const TRAY_ID: &str = "panevanta-tray";
 const COMPACT: &str = "compact";
 const TRAY_PANEL: &str = "tray";
 
+fn panel_titles(english: bool) -> (&'static str, &'static str) {
+    if english {
+        ("RTX Screen Enhancer — Quick settings", "RTX Screen Enhancer — System tray")
+    } else {
+        ("RTX Screen Enhancer — Быстрые настройки", "RTX Screen Enhancer — Системный трей")
+    }
+}
+
 fn disable_browser_context_menu(window: &WebviewWindow) -> tauri::Result<()> {
     window.with_webview(|webview| {
         let result = unsafe {
@@ -437,6 +445,7 @@ struct Preferences {
     settings: Settings,
     hotkey: String,
     theme: String,
+    language: String,
     classic_palette: bool,
     metrics: bool,
     sound: bool,
@@ -454,6 +463,7 @@ impl Default for Preferences {
             settings: Settings::default(),
             hotkey: DEFAULT_HOTKEY.into(),
             theme: "system".into(),
+            language: "ru".into(),
             classic_palette: true,
             metrics: true,
             sound: true,
@@ -629,6 +639,9 @@ fn load_preferences(program: &Path) -> Preferences {
     if !["system", "dark", "light"].contains(&prefs.theme.as_str()) {
         prefs.theme = "system".into();
     }
+    if prefs.language != "en" {
+        prefs.language = "ru".into();
+    }
     if prefs.hotkey.parse::<Shortcut>().is_err() {
         prefs.hotkey = DEFAULT_HOTKEY.into();
     }
@@ -711,6 +724,18 @@ mod profile_tests {
         let next = measured_profile(current, current, trial, false).unwrap();
         assert_eq!(next, Settings { multiplier: 1, height: 900, sr: false, ..current });
         assert!(!measured_profile(current, current, trial, true).unwrap().nr);
+    }
+
+    #[test]
+    fn language_is_optional_for_existing_profiles_and_survives_saves() {
+        let legacy: Preferences = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
+        assert_eq!(legacy.language, "ru");
+        let english = Preferences { language: "en".into(), ..legacy };
+        let saved = serde_json::to_vec(&english).unwrap();
+        let restored = recover_preferences(&saved).unwrap();
+        assert_eq!(restored.language, "en");
+        assert_eq!(restored.theme, "dark");
+        assert_eq!(restored.settings, english.settings);
     }
 
     #[test]
@@ -1165,6 +1190,7 @@ fn apply_tuning(
 fn update_preferences(
     window: WebviewWindow,
     theme: Option<String>,
+    language: Option<String>,
     classic_palette: Option<bool>,
     metrics: Option<bool>,
     sound: Option<bool>,
@@ -1181,10 +1207,17 @@ fn update_preferences(
     {
         return Err("Неизвестная тема.".into());
     }
+    if language.as_deref().is_some_and(|s| !matches!(s, "ru" | "en")) {
+        return Err("Неизвестный язык интерфейса.".into());
+    }
     let mut prefs = state.prefs.lock().unwrap();
     let sound_changed = sound.is_some_and(|enabled| enabled != prefs.sound);
     if let Some(theme) = theme {
         prefs.theme = theme;
+    }
+    let language_changed = language.as_ref().is_some_and(|next| next != &prefs.language);
+    if let Some(language) = language {
+        prefs.language = language;
     }
     prefs.classic_palette = classic_palette.unwrap_or(prefs.classic_palette);
     prefs.metrics = metrics.unwrap_or(prefs.metrics);
@@ -1197,6 +1230,16 @@ fn update_preferences(
     let warning = state.save(&prefs).err();
     let updated = prefs.clone();
     drop(prefs);
+    if language_changed {
+        let english = updated.language == "en";
+        preview::set_english(english);
+        let (compact_title, tray_title) = panel_titles(english);
+        for (label, title) in [(COMPACT, compact_title), (TRAY_PANEL, tray_title)] {
+            if let Some(panel) = window.app_handle().get_webview_window(label) {
+                let _ = panel.set_title(title);
+            }
+        }
+    }
     if sound_changed {
         (if updated.sound {
             sound::Cue::SoundOn
@@ -1411,6 +1454,8 @@ fn main() {
         .to_owned();
     desktop::configure_webview(&program);
     let prefs = load_preferences(&program);
+    let english = prefs.language == "en";
+    preview::set_english(english);
     let preferred_shortcut = prefs.hotkey.clone();
     let capture = Controller::new(program.clone(), prefs.sound);
     let app = tauri::Builder::default()
@@ -1469,7 +1514,7 @@ fn main() {
             win::guard_panel(HWND(window.hwnd()?.0));
             let compact =
                 WebviewWindowBuilder::new(app, COMPACT, WebviewUrl::App("index.html".into()))
-                    .title("RTX Screen Enhancer — Быстрые настройки")
+                    .title(panel_titles(english).0)
                     .inner_size(352., 414.)
                     .resizable(false)
                     .decorations(false)
@@ -1488,7 +1533,7 @@ fn main() {
             }
             let tray_panel =
                 WebviewWindowBuilder::new(app, TRAY_PANEL, WebviewUrl::App("index.html".into()))
-                    .title("RTX Screen Enhancer — Системный трей")
+                    .title(panel_titles(english).1)
                     .inner_size(320., 404.)
                     .decorations(false)
                     .transparent(true)
@@ -1602,8 +1647,8 @@ fn main() {
     let app = match app {
         Ok(app) => app,
         Err(error) => {
-            let message =
-                windows::core::HSTRING::from(format!("Не удалось открыть RTX Screen Enhancer.\n\n{error}"));
+            let reason = if english { "Could not open RTX Screen Enhancer." } else { "Не удалось открыть RTX Screen Enhancer." };
+            let message = windows::core::HSTRING::from(format!("{reason}\n\n{error}"));
             unsafe {
                 windows::Win32::UI::WindowsAndMessaging::MessageBoxW(
                     None,

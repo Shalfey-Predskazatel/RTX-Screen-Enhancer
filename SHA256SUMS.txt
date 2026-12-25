@@ -1,2 +1,2 @@
-7af953eaba1bbeea8d3bc369ee91cc606d47ff215ba1016f249b0ade98464a60  RTX-Screen-Enhancer-0.10.0-Setup-win-x64.exe
-0bc7e25e85f14db0c0d8e9610ec5c57e0885148f075243ef4af127a13a603e63  RTX-Screen-Enhancer-0.10.0-Portable-win-x64.zip
+f928a43e92b991966a8f82a9797fcf0623e8e3ea4b7248d261867185bcbcb58d  RTX-Screen-Enhancer-0.10.0-Setup-win-x64.exe
+560d842443c30f725cd4bac39ede17eea3eb1e680ce0a13c25af266f2c7710e4  RTX-Screen-Enhancer-0.10.0-Portable-win-x64.zip
