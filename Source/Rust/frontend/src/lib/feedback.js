@@ -29,7 +29,7 @@ export function slot(name) { return slots.get(name) || 0; }
 // Fixed-size pickers have disjoint ranges. Reserve the rest of the byte
 // for the dynamic list of sources, without retaining window names or IDs.
 const menus = [
-  ["input", 15], ["height", 4], ["multiplier", 7], ["quality", 3], ["scale", 4],
+  ["input", 15], ["height", 4], ["multiplier", 10], ["quality", 3], ["scale", 4],
   ["peak-mode", 2], ["nr-resolution", 7], ["nr-passes", 3], ["theme", 3],
   ["tune-goal", 12], ["quick-height", 4], ["quick-nr-resolution", 7], ["quick-nr-style", 3],
 ];

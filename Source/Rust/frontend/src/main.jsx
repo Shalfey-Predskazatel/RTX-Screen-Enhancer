@@ -40,7 +40,9 @@ const defaults = {
 };
 const stateLabels = { idle: "Ожидание", starting: "Подготовка", stopping: "Остановка", running: "Обработка", error: "Ошибка" };
 const fps = [[0, "Авто FPS"], ...inputRates.map((n) => [n, `${n} FPS`])];
-const factors = [...[2, 3, 4, 5, 6].map((n) => [n, `${n}×`]), [0, "Авто по герцовке"], [9, "До 60 FPS"]];
+const adaptiveRates = { 9: 60, 10: 90, 11: 120, 13: 180 };
+const factors = [...[2, 3, 4, 5, 6].map((n) => [n, `${n}×`]), [0, "Авто по герцовке"],
+  ...Object.entries(adaptiveRates).map(([id, rate]) => [Number(id), `До ${rate} FPS`])];
 const qualities = [[0, "Низкое"], [1, "Среднее"], [2, "Высокое"]];
 const heights = [[0, "Исходное"], [1080, "До 1080p"], [900, "До 900p"], [720, "До 720p"]];
 const scales = [1.01, 1.25, 1.5, 2].map((n) => [n, `${n}×`]);
@@ -540,7 +542,7 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
     const fx={...settings,nr:settings.nr&&nrAvailable,hdr:false,sr:true,peak:settings.peak||1000,...template?.fx,streamer:false};
     if(!nrAvailable)fx.nr=false;
     if(src.info.hdr)fx.hdr=false;
-    const opt={format:pic?"png":"hevc",fps:0,height:0,container:"mkv",quality:1,fast:false,skipRepeats:false,...template?.opt};
+    const opt={format:pic?"png":"hevc",fps:0,height:0,container:"mkv",quality:1,fast:false,skipRepeats:true,...template?.opt};
     if(pic||opt.fps<src.info.rate)opt.fps=0;
     return {source:src,folder:src.folder,opt,fx,preset:template?.id||"custom"}
   }
@@ -791,7 +793,7 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
               {!photo&&<div className="exp-toggle"><span>{tr("Быстрый VFG")}</span><Switch aria-label={tr("Быстрый VFG")} data-action-motion="export-fps" checked={!!opt.fast} disabled={locked||!opt.fps||(opt.height||source.info.height)<=900} onCheckedChange={v=>change("fast",v)}/></div>}
               {toggle("sr","RTX SR")}{toggle("hdr","RTX HDR",source.info.hdr)}
               {fx.hdr&&field("peak",tr("Пик HDR"),Array.from(new Set([400,500,600,1000,1500,2000,fx.peak])).sort((a,b)=>a-b).map(v=>[v,v+tr(" нит")]),true)}
-              {!photo&&field("fps",tr("Генерация VFG"),[[0,tr("Без генерации")],...[30,48,50,60,90,120].filter(v=>v>=source.info.rate).map(v=>[v,v+" FPS"])])}
+              {!photo&&field("fps",tr("Генерация VFG"),[[0,tr("Без генерации")],...[30,48,50,...Object.values(adaptiveRates)].filter(v=>v>=source.info.rate).map(v=>[v,v+" FPS"])])}
               {!photo&&field("quality",tr("Качество VFG"),qualities,true,!opt.fps)}
               {!photo&&<div style={{gridColumn:'1 / -1'}}><div className="exp-toggle"><span>{tr("Пропуск повторов")}</span><Switch data-action-motion="export-fps" aria-label={tr("Пропуск повторов")} aria-describedby="skip-warning" checked={!!opt.skipRepeats} disabled={locked} onCheckedChange={v=>change('skipRepeats',v)}/></div><small id="skip-warning" style={{display:'block',marginTop:6,lineHeight:1.4}}>{tr("Пропуск повторов может работать нестабильно. Если движение дёргается, отключите его.")}</small></div>}
             </div>
@@ -1268,8 +1270,8 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
   };
   const currentInput = (active && status.input) || settings.input;
   const currentFactor = (active && status.factor) || settings.multiplier;
-  const target60 = currentFactor === 9;
-  const output = target60 ? 60 : currentInput && currentFactor ? currentInput * currentFactor : null;
+  const targetRate = adaptiveRates[currentFactor];
+  const output = targetRate ? targetRate : currentInput && currentFactor ? currentInput * currentFactor : null;
   const hasPresentFps = prefs.metrics && active && Number.isFinite(status.presentFps);
   const progress = output && hasPresentFps ? Math.min(100, Math.max(0, Math.round(status.presentFps / output * 100))) : 0;
   const hotkey = formatHotkey(prefs.hotkey);
@@ -1365,7 +1367,7 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
                 })}
               </Select>
               <div className="pv-source-fields">
-                <Field id="input" label={tr("Входная частота")} options={fps} value={settings.multiplier === 9 ? 0 : settings.input} onChange={(v) => setting("input", Number(v))} disabled={!ready || settings.multiplier === 9} />
+                <Field id="input" label={tr("Входная частота")} options={fps} value={settings.multiplier >= 9 ? 0 : settings.input} onChange={(v) => setting("input", Number(v))} disabled={!ready || settings.multiplier >= 9} />
                 <Field id="height" label={tr("Разрешение обработки")} options={heights} value={settings.height} onChange={(v) => setting("height", Number(v))} disabled={!ready} />
               </div>
             </Card>
@@ -1443,13 +1445,13 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
                   </div>
                   <div className="pv-target-detail">
                     <span>{output ? tr("Цель вывода") : vfg ? tr("Генерация кадров") : tr("Генерация кадров выключена")}</span>
-                    {target60 ? <small>{tr("По смене кадров")}</small> : output > 0 && <small>{currentInput} FPS <ArrowRight aria-hidden="true" size={13} /> {currentFactor}×</small>}
-                    {hasPresentFps && <small>{displayNumber(status.presentFps)} {tr("FPS сейчас")}</small>}
+                    {targetRate ? <small>{tr("По смене кадров")}</small> : output > 0 && <small>{currentInput} FPS <ArrowRight aria-hidden="true" size={13} /> {currentFactor}×</small>}
+                    {prefs.metrics && active && <small>{tr("Сейчас · {0} FPS", displayNumber(status.presentFps))}</small>}
                   </div>
                 </div>
                 <p className="pv-current-source" data-tooltip={sourceLabel(selection)}><Monitor size={14} aria-hidden="true" /><span>{sourceLabel(selection) || tr("Источник не выбран")}</span></p>
                 {active && currentFactor > 1 && <p className="pv-cadence">{tr("Новых кадров ·")} {displayNumber(status.captureFps)} {tr("FPS · Повторов ·")} {status.duplicates ?? 0}</p>}
-                {status.autoInput && active && !target60 && <p className="pv-cadence">{status.cadenceLocked ? tr("Авто определило {0} FPS", status.input) : status.cadenceError ? tr("Авто-FPS недоступен · выберите FPS вручную") : tr("Определяю частоту источника…")}</p>}
+                {status.autoInput && active && !targetRate && <p className="pv-cadence">{status.cadenceLocked ? tr("Авто определило {0} FPS", status.input) : status.cadenceError ? tr("Авто-FPS недоступен · выберите FPS вручную") : tr("Определяю частоту источника…")}</p>}
               </div>
               <div className="pv-session-actions">
                 <p className="pv-source-status" data-error={Boolean(notice) || status.phase === "error"} role="status">
@@ -1480,6 +1482,10 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
                   <Metric icon={Clock3} label={tr("До Present")} value={displayNumber(status.latencyMs)} unit={tr("мс")} />
                 </dl>
                 <dl className="pv-facts">
+                  {active && currentFactor > 1 &&
+                    <div><dt>{tr("Из них VFG")}</dt><dd>{displayNumber(status.generatedFps)} FPS</dd></div>}
+                  {active && currentFactor > 1 &&
+                    <div><dt>{tr("Удержание")}</dt><dd>{displayNumber(status.heldFps)} FPS</dd></div>}
                   <div><dt>{tr("Дисплей")}</dt><dd>{status.hz ? tr("{0} Гц", displayNumber(status.hz)) : "—"}</dd></div>
                   <div><dt>{tr("Обработка")}</dt><dd>{status.width ? `${status.width} × ${status.height}${status.hdrOutput ? " · HDR" : ""}` : "—"}</dd></div>
                   {status.nrWidth > 0 && <div><dt>DLSS 5 NR</dt><dd>{status.nrWidth} × {status.nrHeight} · {displayNumber(status.nrMs)} {tr("мс")}</dd></div>}

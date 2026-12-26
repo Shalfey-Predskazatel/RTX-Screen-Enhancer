@@ -211,16 +211,21 @@ test("Boosty follows monochrome contrast when the theme changes", async (t) => {
   assert.equal(logo(), "./boosty-dark.svg");
 });
 
-test("adaptive 60 shows the target and actual input independently", async (t) => {
+for (const [factor, target] of [[9,60], [10,90], [11,120], [13,180]]) {
+test(`adaptive ${target} shows the target, VFG and held frames independently`, async (t) => {
   await mount(t, "main", {
-    prefs: { settings: { ...preferences.settings, multiplier: 9, input: 0 }, lastMultiplier: 9 },
-    status: { phase: "running", factor: 9, input: 60, captureFps: 12, presentFps: 60, duplicates: 47, overlay: true }
+    prefs: { metrics:true, settings: { ...preferences.settings, multiplier: factor, input: 0 }, lastMultiplier: factor },
+    status: { phase: "running", factor, input: 60, captureFps: 12, presentFps: target, generatedFps: target - 14, heldFps: 2, duplicates: 47, overlay: true }
   });
   const text = document.body.textContent;
   assert.match(text, /По смене кадров/);
   assert.match(text, /Повторов · 47/);
-  assert.doesNotMatch(text, /9×|540 FPS/);
+  assert.equal(document.querySelector(".pv-target-ring strong").textContent, String(target));
+  assert.ok(text.includes("Из них VFG"+(target-14)+" FPS"));
+  assert.ok(text.includes("Удержание2 FPS"));
+  assert.ok(!text.includes(factor+"×"));
 });
+}
 
 test("sound and motion slot names are stable and collision free", () => {
   assert.equal(new Set(controlNames).size, controlNames.length);
@@ -464,9 +469,9 @@ test("each visible round checkbox has a distinct press motion and sound", async 
 });
 
 test("static menu rows never share a hover signature with another menu", () => {
-  const counts = { input: 15, height: 4, multiplier: 7, quality: 3, scale: 4,
+  const counts = { input: 15, height: 4, multiplier: 10, quality: 3, scale: 4,
     "peak-mode": 2, "nr-resolution": 7, "nr-passes": 3, theme: 3, "tune-goal": 12,
-    "quick-height": 4, "quick-nr-resolution": 7, "quick-nr-style": 3, source: 54 };
+    "quick-height": 4, "quick-nr-resolution": 7, "quick-nr-style": 3, source: 51 };
   const variants = Object.entries(counts).flatMap(([name, n]) => Array.from({ length: n }, (_, index) => optionSlot(name, index)));
   assert.equal(new Set(variants).size, variants.length);
   assert.equal(Math.max(...variants), 255);

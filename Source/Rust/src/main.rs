@@ -634,7 +634,7 @@ fn load_preferences(program: &Path) -> Preferences {
     prefs.settings = prefs.settings.normalized();
     if prefs.settings.multiplier != 1 {
         prefs.last_multiplier = prefs.settings.multiplier;
-    } else if ![0, 2, 3, 4, 5, 6, 9].contains(&prefs.last_multiplier) {
+    } else if ![0, 2, 3, 4, 5, 6, 9, 10, 11, 13].contains(&prefs.last_multiplier) {
         prefs.last_multiplier = 4;
     }
     if !["system", "dark", "light"].contains(&prefs.theme.as_str()) {
@@ -753,6 +753,24 @@ mod profile_tests {
         assert_eq!(prefs.settings.peak, 460);
         assert_eq!(prefs.settings.multiplier, Settings::default().multiplier);
         assert!(recover_preferences(b"{").is_none());
+    }
+
+    #[test]
+    fn disabled_generation_remembers_the_selected_target_but_not_internal_modes() {
+        let folder = std::env::temp_dir().join(format!("rtx-target-{}-{}", std::process::id(), win::qpc()));
+        let setting = folder.join("settings");
+        fs::create_dir_all(&setting).unwrap();
+        let profile = setting.join("panevanta.json");
+        for mode in [9, 10, 11, 12, 13] {
+            let data = serde_json::json!({"settings":{"multiplier":1},"lastMultiplier":mode});
+            fs::write(&profile, serde_json::to_vec(&data).unwrap()).unwrap();
+            let prefs = load_preferences(&folder);
+            assert_eq!(prefs.settings.multiplier, 1);
+            assert_eq!(prefs.last_multiplier, if mode == 12 { 4 } else { mode });
+        }
+        fs::remove_file(profile).unwrap();
+        fs::remove_dir(setting).unwrap();
+        fs::remove_dir(folder).unwrap();
     }
 
     #[test]
