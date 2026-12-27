@@ -1,4 +1,5 @@
 import { tr, localize, isEnglish, useUiLanguage } from "./lib/i18n.js";
+import {FrameMix} from "./lib/FrameMix.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -571,11 +572,17 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
     const sub=listen("export-close-request",()=>{if(live){setOpen(true);setClosing(true);}});
     return ()=>{live=false;sub.then(off=>off()).catch(()=>{});};
   },[ready]);
+  function resultCue(result) {
+    if(result.paused)return "stop";
+    if(result.status?.error)return /отмен[её]н/i.test(result.status.error)?"cancelStart":"error";
+    return result.status?.path?"ready":"error";
+  }
   async function control(save,quit=false){
     return task(async()=>{
       setOperation(save?tr("Сохраняем паузу…"):tr("Останавливаем экспорт…"));
       try {
         let current=await invoke("export_status");
+        const requested=current.busy;
         if(current.busy){
           if(save)await invoke("export_pause");
           else {await invoke("export_cancel");setCanceling(true);}
@@ -585,6 +592,10 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
             setState(current);
           }while(current.busy);
         }
+        // A job can finish while its confirmation dialog is open.
+        // The background poll is suspended for the entire control operation.
+        setState(current);
+        setPollError(false);
         running.current=false;
         if(save&&!current.paused&&!current.status?.path)throw Error(current.status?.error||tr("Не удалось сохранить паузу"));
         if(!save&&current.paused){
@@ -592,6 +603,9 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
           setState({});setOpen(false);
         }
         if(quit)await invoke("export_exit");
+        else if(!save&&current.paused)playUi("cancelStart");
+        else if(!save&&requested&&!current.status?.path&&!current.status?.error)playUi("cancelStart");
+        else playUi(resultCue(current));
       }finally{setClosing(false);setOperation("");setCanceling(false);}
     });
   }
@@ -639,7 +653,7 @@ function ExportStudio({ settings, nrAvailable, active, ready }) {
         if(!next.busy){
           setCanceling(false);
           if(running.current && !open)setUnseen(true);
-          if(running.current)playUi(next.status?.path?"ready":next.status?.error?.includes("отменён")?"cancelStart":"error");
+          if(running.current)playUi(resultCue(next));
         }
         running.current=next.busy;
         setState(prev=>!next.paused&&!prev.busy&&!next.busy&&source&&!prev.status?prev:next.busy&&prev.job?{...next,job:prev.job}:next);
@@ -1481,6 +1495,7 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
                   <Metric icon={Activity} label={tr("Вывод")} value={displayNumber(status.presentFps)} unit="FPS" />
                   <Metric icon={Clock3} label={tr("До Present")} value={displayNumber(status.latencyMs)} unit={tr("мс")} />
                 </dl>
+                {currentFactor > 1 && active && <FrameMix output={status.presentFps} generated={status.generatedFps} held={status.heldFps} />}
                 <dl className="pv-facts">
                   {active && currentFactor > 1 &&
                     <div><dt>{tr("Из них VFG")}</dt><dd>{displayNumber(status.generatedFps)} FPS</dd></div>}

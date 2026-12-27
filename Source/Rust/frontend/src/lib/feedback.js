@@ -118,8 +118,12 @@ export function observeControls({ sound, motion }) {
   root.dataset.sound = sound ? "on" : "off";
   if (!sound && !motion) return;
   let previous = -Infinity;
+  let quietUntil = 0;
+  // Scrolling can move controls under a stationary mouse.
+  function scrolling() { quietUntil = performance.now() + 140; }
+  document.addEventListener("scroll", scrolling, true);
   function enter(event) {
-    if (event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
+    if (performance.now() < quietUntil || event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
     const hit = event.target.closest("button, [role=option], summary, input, label, .pv-compact-handle");
     if (!hit) return;
     const control = hit instanceof HTMLLabelElement ? hit.control : hit;
@@ -137,6 +141,7 @@ export function observeControls({ sound, motion }) {
   document.addEventListener("pointerover", enter, { passive: true });
   return () => {
     root.dataset.sound = "off";
+    document.removeEventListener("scroll", scrolling, true);
     document.removeEventListener("pointerover", enter);
   };
 }

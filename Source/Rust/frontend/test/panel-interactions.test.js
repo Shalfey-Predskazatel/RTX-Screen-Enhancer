@@ -701,3 +701,35 @@ test("English export translates native progress without altering the filename", 
   assert.match(modal.textContent,/Cancel export/);
   assert.doesNotMatch(modal.textContent,/Обработка|Вся очередь|Осталось|кадров/);
 });
+
+test("scrolling suppresses pointer sounds without disabling clicks", async t=>{
+  const ui=await mount(t,"main");
+  await ui.run(()=>{
+    const button=ui.byName("theme-cycle");
+    ui.fire(button,"scroll");
+    ui.fire(button,"pointerover");
+    button.click();
+  });
+  assert.deepEqual(ui.cues(),["themeDark"]);
+});
+
+for(const scenario of ["pause","cancel","already done"]) test("manual export feedback follows final worker state: "+scenario,async t=>{
+  let busy=true;
+  const ui=await mount(t,"main",{
+    export_status:()=>busy?{busy:true,status:{stage:"Обработка",frames:13,total:60}}:
+      {busy:false,paused:scenario==="pause",status:scenario==="already done"?{path:"D:/ok.mp4"}:scenario==="pause"?{stage:"Пауза"}:{error:"Экспорт отменён"}},
+    export_pause:()=>{busy=false},export_cancel:()=>{busy=false}
+  });
+  await ui.run(()=>ui.byName("export").click());
+  if(scenario==="pause")await ui.run(()=>ui.byName("export-run").click());
+  else {
+    await ui.run(()=>ui.byName("export-cancel").click());
+    assert.equal(ui.commands("export_cancel").length,0);
+    if(scenario==="already done")busy=false;
+    await ui.run(()=>ui.one('.exp-decision [data-action-motion="export-cancel"]').click());
+  }
+  await ui.run(()=>new Promise(r=>setTimeout(r,370)));
+  assert.equal(ui.commands("export_cancel").length,Number(scenario==="cancel"));
+  const expected=scenario==="cancel"?"cancelStart":scenario==="pause"?"stop":"ready";
+  assert.deepEqual(ui.cues().filter(c=>["error","cancelStart","stop","ready"].includes(c)),[expected]);
+});
