@@ -2,13 +2,15 @@
 
 # RTX Screen Enhancer
 
-**English** · [Русский](README.ru.md) · [0.11.0](CHANGELOG.md) · [Boosty](https://boosty.to/shalfey_predskazatel) · [More projects](https://github.com/Shalfey-Predskazatel?tab=repositories) · [Threads](https://www.threads.com/@shalfey_predskazatel)
+**English** · [Русский](README.ru.md) · [0.11.1](CHANGELOG.md) · [Boosty](https://boosty.to/shalfey_predskazatel) · [More projects](https://github.com/Shalfey-Predskazatel?tab=repositories) · [Threads](https://www.threads.com/@shalfey_predskazatel)
 
 Enhance a display or application window in real time and export processed photos and videos.
 
-**Windows 10 / 11 x64** &nbsp; [Setup EXE](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.11.0/RTX-Screen-Enhancer-0.11.0-Setup-win-x64.exe) · [Portable ZIP](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.11.0/RTX-Screen-Enhancer-0.11.0-Portable-win-x64.zip) · [SHA-256](SHA256SUMS.txt)
+**Windows 10 / 11 x64** &nbsp; [Setup EXE](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.11.1/RTX-Screen-Enhancer-0.11.1-Setup-win-x64.exe) · [Portable ZIP](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.11.1/RTX-Screen-Enhancer-0.11.1-Portable-win-x64.zip) · [SHA-256](SHA256SUMS.txt)
 
 For animation, start with automatic duplicate detection, medium quality and a 60 FPS target. On a 180 Hz display, try 90 FPS if the GPU can sustain it.
+
+Click the frame breakdown to switch between percentages and FPS. Telemetry now shows the composition of presented frames. Scrolling past controls no longer triggers extra hover sounds. Export feedback has been updated.
 
 ![RTX Screen Enhancer](assets/screen-en.webp)
 

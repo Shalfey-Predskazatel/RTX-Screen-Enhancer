@@ -1,4 +1,4 @@
-RTX Screen Enhancer 0.11.0
+RTX Screen Enhancer 0.11.1
 
 Click EN in the top bar to switch to English. Click RU to return to Russian. Your choice applies to the main window, compact panel and tray menu.
 

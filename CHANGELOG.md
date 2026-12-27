@@ -1,3 +1,17 @@
+# RTX Screen Enhancer 0.11.1
+
+## English
+
+- Click the frame breakdown to switch between percentages and FPS for source, generated and held frames. These are presentation counts, not a measure of unique drawings.
+- Telemetry now shows the composition of presented frames. Scrolling past controls no longer triggers extra hover sounds. Export feedback has been updated.
+- Updated the glass panels, controls and installer. Refined the handling of single-frame compression noise after fast motion.
+
+## Русский
+
+- Нажмите на строку состава кадров, чтобы переключаться между процентами и FPS. Счётчики показывают исходные, сгенерированные и удержанные кадры. Число показов может отличаться от числа уникальных рисунков.
+- В телеметрии появился состав выходных кадров. При прокрутке элементов интерфейса отключены лишние звуки наведения. Обновлены уведомления экспорта.
+- Обновлены стеклянные панели, кнопки и установщик. Уточнено распознавание кратковременного шума сжатия после быстрого движения.
+
 # RTX Screen Enhancer 0.11.0
 
 ## English

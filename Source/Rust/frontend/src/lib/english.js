@@ -1,5 +1,6 @@
 // English UI strings keyed by the Russian source text. Numbered parameters carry runtime values.
 export const english = {
+  "Переключить проценты и FPS": "Switch between percentages and FPS",
   "Состав вывода": "Frame breakdown",
   "Исходные": "Original",
   "Закрыть обновления": "Close updates",
