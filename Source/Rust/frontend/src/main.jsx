@@ -26,6 +26,7 @@ import "./mono.css";
 import "./liquid.css";
 import { useReleases, UpdateIcon, ReleasePanel } from "./lib/releases.jsx";
 import "./releases.css";
+import "./studio.css";
 
 const defaults = {
   settings: { input: 0, multiplier: 4, height: 1080, quality: 1, sr: true, scale: 1.5, hdr: true, peak: 0, nr: true, nrDetail: true, nrResolution: 480, nrStyle: 0, nrPasses: 1, nrTone: 100, nrStructure: 100, nrSkin: 100, nrAutoMask: true, nrUiCorrection: true, streamer: false },
