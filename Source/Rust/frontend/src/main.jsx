@@ -1,5 +1,5 @@
 import { tr, localize, isEnglish, useUiLanguage } from "./lib/i18n.js";
-import {FrameMix} from "./lib/FrameMix.jsx";
+import {FrameMix, sampleOutput} from "./lib/FrameMix.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -146,6 +146,7 @@ function useCaptureStatus(enabled, setNotice, summaryOnly = false) {
         if (!alive || !visible || document.hidden || revision !== visibilityRevision) return;
         phase = value.phase;
         followOutput(value);
+        if (!summaryOnly && value.phase === "running") sampleOutput(value.presentFps, value.heldFps);
         if (alive) {
           const previousError = failed;
           if (previousError) setNotice((message) => message === previousError ? "" : message);
@@ -1496,12 +1497,12 @@ function App({ compactStatus, onEmbeddedPrefs, initialPrefs = defaults, initialN
                   <Metric icon={Activity} label={tr("Вывод")} value={displayNumber(status.presentFps)} unit="FPS" />
                   <Metric icon={Clock3} label={tr("До Present")} value={displayNumber(status.latencyMs)} unit={tr("мс")} />
                 </dl>
-                {currentFactor > 1 && active && <FrameMix output={status.presentFps} generated={status.generatedFps} held={status.heldFps} />}
+                {currentFactor > 1 && active && <FrameMix session={currentFactor} output={status.presentFps} generated={status.generatedFps} held={status.heldFps} />}
                 <dl className="pv-facts">
                   {active && currentFactor > 1 &&
-                    <div><dt>{tr("Из них VFG")}</dt><dd>{displayNumber(status.generatedFps)} FPS</dd></div>}
+                    <div className="frame-rate-detail"><dt>{tr("Из них VFG")}</dt><dd>{displayNumber(status.generatedFps)} FPS</dd></div>}
                   {active && currentFactor > 1 &&
-                    <div><dt>{tr("Удержание")}</dt><dd>{displayNumber(status.heldFps)} FPS</dd></div>}
+                    <div className="frame-rate-detail"><dt>{tr("Удержание")}</dt><dd>{displayNumber(status.heldFps)} FPS</dd></div>}
                   <div><dt>{tr("Дисплей")}</dt><dd>{status.hz ? tr("{0} Гц", displayNumber(status.hz)) : "—"}</dd></div>
                   <div><dt>{tr("Обработка")}</dt><dd>{status.width ? `${status.width} × ${status.height}${status.hdrOutput ? " · HDR" : ""}` : "—"}</dd></div>
                   {status.nrWidth > 0 && <div><dt>DLSS 5 NR</dt><dd>{status.nrWidth} × {status.nrHeight} · {displayNumber(status.nrMs)} {tr("мс")}</dd></div>}
