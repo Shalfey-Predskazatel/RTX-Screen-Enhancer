@@ -1,3 +1,17 @@
+# RTX Screen Enhancer 0.11.2
+
+## English
+
+- Enable telemetry during frame generation and select FPS in the frame breakdown. The graph shows the last 10 seconds of output excluding held frames. Each bar shows the lowest sampled rate in half a second. Individual frames may still look alike.
+- Switch between percentages and FPS without losing your choice after restart. The graph clears when you hide telemetry.
+- Setup checks free space when you change the destination folder and shows how much more space is needed.
+
+## Русский
+
+- Включите телеметрию во время генерации кадров и выберите FPS в составе вывода. График показывает вывод за последние 10 секунд без повторных показов готового кадра. Каждый столбик показывает минимальное измеренное значение за полсекунды. Разные кадры могут выглядеть одинаково.
+- Выбор между процентами и FPS сохраняется после перезапуска. При скрытии телеметрии график очищается.
+- При смене папки установщик проверяет свободное место и показывает, сколько ещё нужно освободить.
+
 # RTX Screen Enhancer 0.11.1
 
 ## English

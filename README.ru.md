@@ -2,15 +2,17 @@
 
 # RTX Screen Enhancer
 
-[English](README.md) · **Русский** · [0.11.1](CHANGELOG.md) · [Boosty](https://boosty.to/shalfey_predskazatel) · [Другие проекты](https://github.com/Shalfey-Predskazatel?tab=repositories) · [Threads](https://www.threads.com/@shalfey_predskazatel)
+[English](README.md) · **Русский** · [0.11.2](CHANGELOG.md) · [Boosty](https://boosty.to/shalfey_predskazatel) · [Другие проекты](https://github.com/Shalfey-Predskazatel?tab=repositories) · [Threads](https://www.threads.com/@shalfey_predskazatel)
 
 Улучшайте изображение на экране в реальном времени и сохраняйте обработанные фото и видео.
 
-**Windows 10 / 11 x64** &nbsp; [Установщик EXE](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.11.1/RTX-Screen-Enhancer-0.11.1-Setup-win-x64.exe) · [Portable ZIP](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.11.1/RTX-Screen-Enhancer-0.11.1-Portable-win-x64.zip) · [SHA-256](SHA256SUMS.txt)
+**Windows 10 / 11 x64** &nbsp; [Установщик EXE](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.11.2/RTX-Screen-Enhancer-0.11.2-Setup-win-x64.exe) · [Portable ZIP](https://github.com/Shalfey-Predskazatel/RTX-Screen-Enhancer/releases/download/v0.11.2/RTX-Screen-Enhancer-0.11.2-Portable-win-x64.zip) · [SHA-256](SHA256SUMS.txt)
 
 Для аниме попробуйте автоматический пропуск повторов, среднее качество и цель 60 FPS. На дисплее 180 Гц можно выбрать 90 FPS, если хватает производительности видеокарты.
 
-Нажмите на состав кадров, чтобы переключиться между процентами и FPS. В телеметрии появился состав выходных кадров. При прокрутке элементов интерфейса отключены лишние звуки наведения. Обновлены уведомления экспорта.
+Включите телеметрию во время генерации кадров и выберите FPS в составе вывода. График показывает вывод за последние 10 секунд без повторных показов готового кадра. Каждый столбик показывает минимальное измеренное значение за полсекунды. Разные кадры могут выглядеть одинаково.
+
+Выбор между процентами и FPS сохраняется после перезапуска. При скрытии телеметрии график очищается.
 
 ![RTX Screen Enhancer](assets/screen.webp)
 

@@ -740,6 +740,7 @@ test("FPS history subtracts held frames and clears after telemetry is hidden",as
     status:{phase:"running",factor:9,captureFps:12,presentFps:60,generatedFps:45,heldFps:3,overlay:true}
   });
   await run(()=>one(".frame-key").click());
+  await run(()=>one('[data-unit="fps"]').click());
   assert.match(one(".output-history").textContent,/57.0 FPS/);
   Object.defineProperty(win.document,"hidden",{value:true,configurable:true});
   await run(()=>win.document.dispatchEvent(new win.Event("visibilitychange")));
